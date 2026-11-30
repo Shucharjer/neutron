@@ -334,15 +334,11 @@ ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally(
  * An archetype stores components in Structure-of-Arrays (SoA) layout. Each
  * component type has its own contiguous buffer, enabling efficient iteration
  * and cache-friendly access.
- * @tparam Alloc Allocator type conforming to `std_simple_allocator` concept.
+ * @tparam Alloc Allocator type conforming to `unfancy_byte_allocator`; other
+ * allocators leave the primary template undefined.
  */
 ATOM_EXPORT template <unfancy_allocator Alloc = std::allocator<std::byte>>
 class archetype;
-
-// do not support this
-template <unfancy_allocator Alloc>
-requires excluding<typename std::allocator_traits<Alloc>::value_type, std::byte>
-class archetype<Alloc>;
 
 template <unfancy_byte_allocator Alloc>
 class archetype<Alloc> {

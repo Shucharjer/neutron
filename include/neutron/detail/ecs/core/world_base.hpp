@@ -349,7 +349,7 @@ protected:
  */
 template <unfancy_allocator Alloc>
 class world_base : private _entity_slots_base<Alloc> {
-    template <typename, typename>
+    template <typename, unfancy_allocator>
     friend class basic_world;
     template <typename>
     friend class snapshot;
