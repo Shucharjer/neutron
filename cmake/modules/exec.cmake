@@ -110,3 +110,39 @@ function(exec_standard_dir_module dir prefix output_dir as_test)
     endif()
   endforeach()
 endfunction()
+
+# Sources that must not compile. Each one is a target excluded from the
+# build, and a test that builds it: the test passes if the build fails with a
+# diagnostic matching the regular expression on the first line of the source,
+# `// expect: <regex>`. MODULES: the sources import the `neutron` module.
+function(exec_fail_dir dir prefix)
+  cmake_parse_arguments(ARG "MODULES" "" "LIBS" ${ARGN})
+
+  file(GLOB_RECURSE source RELATIVE ${dir} ${dir}/*.cpp)
+  foreach(src_file ${source})
+    string(REPLACE ".cpp" "" exec_base ${src_file})
+    string(REPLACE "/" "." exec_name ${exec_base})
+    set(exec_name ${prefix}${exec_name})
+    file(STRINGS ${dir}/${src_file} expect LIMIT_COUNT 1 REGEX "^// expect: ")
+    if(NOT expect)
+      message(FATAL_ERROR "${dir}/${src_file} lacks a `// expect: ` line")
+    endif()
+    string(REGEX REPLACE "^// expect: " "" expect "${expect}")
+
+    add_executable(${exec_name} EXCLUDE_FROM_ALL ${dir}/${src_file})
+    target_link_libraries(${exec_name} PRIVATE ${ARG_LIBS})
+    set_target_properties(${exec_name} PROPERTIES
+      CXX_SCAN_FOR_MODULES ${ARG_MODULES}
+      EXCLUDE_FROM_DEFAULT_BUILD ON
+    )
+    add_test(NAME ${exec_name}
+      COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+              --target ${exec_name} --config $<CONFIG>)
+    # Builds of one tree must not run at the same time.
+    set_tests_properties(${exec_name} PROPERTIES
+      PASS_REGULAR_EXPRESSION "${expect}"
+      RESOURCE_LOCK neutron_build_tree
+      TIMEOUT 120
+    )
+  endforeach()
+endfunction()
