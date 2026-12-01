@@ -11,6 +11,8 @@
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/compile-time/queries.hpp"
 #include "neutron/detail/ecs/core/world.hpp"
+#include "neutron/detail/ecs/runtime/access.hpp"
+#include "neutron/detail/ecs/runtime/stage_sender.hpp"
 #include "neutron/detail/execution/core.hpp"
 #include "neutron/detail/lockfree/hardware_destructive_interference_size.hpp"
 #include "neutron/detail/metafn/definition.hpp"
@@ -59,6 +61,10 @@ private:
 template <std::size_t GroupId, typename World, typename... Others>
 requires(sizeof...(Others) != 0)
 class alignas(hdi_size) run_env_for_group<GroupId, World, Others...> {
+    static_assert(internal::check_group_conflicts<
+                  typename World::descriptor_type,
+                  typename Others::descriptor_type...>());
+
 public:
     using policy_type     = _group_t<GroupId>;
     using descriptor_type = typename World::descriptor_type;
@@ -76,26 +82,22 @@ public:
         return worlds_.template get<Index>();
     }
 
+    /// @brief Runs a stage of every world in the group; the worlds run in
+    /// parallel and the sender completes when all of them are done.
     template <stage Stage, execution::scheduler Scheduler>
     ATOM_ATTRS(ATOM_NODISCARD) execution::sender auto
         run(Scheduler scheduler, _time_point_t time) & {
-        return _run<Stage, 0>(scheduler, time);
+        return [this, &scheduler,
+                time]<std::size_t... Is>(std::index_sequence<Is...>) {
+            return execution::when_all(
+                get<Is>().template run<Stage>(
+                    internal::_started_together<Is == sizeof...(Others)>(
+                        scheduler),
+                    time)...);
+        }(std::index_sequence_for<World, Others...>{});
     }
 
 private:
-    template <stage Stage, std::size_t Index, execution::scheduler Scheduler>
-    auto _run(Scheduler scheduler, _time_point_t time) {
-        auto sender = get<Index>().template run<Stage>(scheduler, time);
-        if constexpr (Index == sizeof...(Others)) {
-            return sender;
-        } else {
-            return std::move(sender) |
-                   execution::let_value([this, scheduler, time] {
-                       return _run<Stage, Index + 1>(scheduler, time);
-                   });
-        }
-    }
-
     template <std::size_t... Is, typename Alloc>
     run_env_for_group(std::index_sequence<Is...>, const Alloc& alloc)
         : worlds_((static_cast<void>(Is), alloc)...) {}
@@ -220,14 +222,19 @@ public:
     explicit run_envs(const Alloc& = {}) {}
 
     template <stage Stage, execution::scheduler Scheduler>
-    ATOM_ATTRS(ATOM_NODISCARD) execution::sender auto
-        run(Scheduler, _time_point_t = std::chrono::system_clock::now()) & {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    execution::sender
+        auto run(Scheduler, _time_point_t = _time_point_t::clock::now()) & {
         return execution::just();
     }
 };
 
 template <typename Env, typename... Others>
 class run_envs<Env, Others...> : public std::tuple<Env, Others...> {
+    // `run` runs each stage of every env at the same time.
+    static_assert(internal::check_env_conflicts<
+                  internal::overlap::same_stage, Env, Others...>());
+
 public:
     using allocator_type = typename Env::allocator_type;
 
@@ -236,17 +243,20 @@ public:
         : run_envs(std::index_sequence_for<Env, Others...>{}, alloc) {}
 
     template <stage Stage, execution::scheduler Scheduler>
-    ATOM_ATTRS(ATOM_NODISCARD) execution::sender auto
-        run(Scheduler scheduler,
-            _time_point_t time = std::chrono::system_clock::now()) & {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    execution::sender auto run(
+        Scheduler scheduler,
+        _time_point_t time = _time_point_t::clock::now()) & {
         if constexpr (sizeof...(Others) == 0) {
             return std::get<0>(*this).template run<Stage>(scheduler, time);
         } else {
-            return [this, scheduler, time]<std::size_t... Indices>(
+            return [this, &scheduler, time]<std::size_t... Indices>(
                        std::index_sequence<Indices...>) {
                 return execution::when_all(
                     std::get<Indices>(*this).template run<Stage>(
-                        scheduler, time)...);
+                        internal::_started_together<
+                            Indices == sizeof...(Others)>(scheduler),
+                        time)...);
             }(std::index_sequence_for<Env, Others...>{});
         }
     }

@@ -3,11 +3,9 @@
 #include "neutron/detail/ecs/fwd.hpp"
 
 #ifndef ATOM_BUILDING_MODULE
-    #include <atomic>
     #include <concepts>
     #include <cstddef>
     #include <cstdint>
-    #include <mutex>
     #include <span>
     #include <type_traits>
     #include <vector>
@@ -18,9 +16,8 @@
 #include "neutron/detail/ecs/core/archetype.hpp"
 #include "neutron/detail/ecs/core/slice.hpp"
 #include "neutron/detail/ecs/core/world_accessor.hpp"
-#include "neutron/detail/parallel/spin_mutex.hpp"
-#include "neutron/detail/utility/macros.hpp"
 #include "neutron/detail/type_traits/same_cvref.hpp"
+#include "neutron/detail/utility/macros.hpp"
 #include "neutron/metafn.hpp"
 
 namespace neutron {
@@ -249,35 +246,27 @@ public:
     basic_querior(const basic_querior&)            = delete;
     basic_querior& operator=(const basic_querior&) = delete;
 
-    basic_querior(basic_querior&& that) noexcept
-        : _base(std::move(that)),
-          version_(that.version_.load(std::memory_order_relaxed)) {}
+    basic_querior(basic_querior&&) noexcept = default;
 
     basic_querior& operator=(basic_querior&&) = delete;
 
     /**
      * @brief Rebuilds the cached slices if the world's archetype set changed.
      *
-     * Safe to call from several systems of the same level at once: the
-     * up-to-date check is a single acquire load, and only one caller rebuilds
-     * while the others wait. Must not run concurrently with structural changes
-     * of the world.
+     * Not thread-safe. The runtime calls it only where nothing else uses the
+     * world: before a stage starts, and after a system taking `commands`
+     * (which is ordered with every other system of its stage). Systems that
+     * may run at the same time and share a querior therefore only read it.
      */
     template <internal::world World>
     void sync(World& world) {
         const auto ver = world_accessor::version(world);
-        if (ver == version_.load(std::memory_order_acquire)) [[likely]] {
+        if (ver == version_) [[likely]] {
             return;
         }
-
-        std::lock_guard guard{ mutex_ };
-        if (ver == version_.load(std::memory_order_relaxed)) {
-            return;
-        }
-
         auto& archetypes = world_accessor::archetypes(world);
         this->make(archetypes);
-        version_.store(ver, std::memory_order_release);
+        version_ = ver;
     }
 
     ATOM_ATTRS(ATOM_NODISCARD) auto slices() const noexcept
@@ -290,12 +279,11 @@ public:
     }
 
     ATOM_ATTRS(ATOM_NODISCARD) std::uint64_t version() const noexcept {
-        return version_.load(std::memory_order_acquire);
+        return version_;
     }
 
 private:
-    std::atomic<std::uint64_t> version_{ 0 };
-    spin_mutex<> mutex_;
+    std::uint64_t version_{ 0 };
 };
 
 template <typename Alloc, query_filter<Alloc>... Filters>

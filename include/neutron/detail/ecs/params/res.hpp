@@ -12,12 +12,26 @@
 
 namespace neutron {
 
+/**
+ * @brief How a storage parameter (`res<>`, `global<>`) hands out `Ty`:
+ * `T&` asks for write access, anything else (`T`, `const T`, `const T&`)
+ * is read-only.
+ */
+ATOM_EXPORT template <typename Ty>
+using storage_ref_t = std::conditional_t<
+    std::is_lvalue_reference_v<Ty>, Ty, const std::remove_cvref_t<Ty>&>;
+
+/**
+ * @brief Resources of the world. `res<T&>` may write `T`; `res<T>` and
+ * `res<const T>` only read it, see `storage_ref_t`.
+ */
 ATOM_EXPORT template <resource_like... Rsc>
-struct res : public std::tuple<Rsc&...> {
+struct res : public std::tuple<storage_ref_t<Rsc>...> {
     template <internal::world World>
     res(World& world)
-        : std::tuple<Rsc&...>(rmcvref_first<std::remove_cvref_t<Rsc>>(
-              world_accessor::resources(world))...) {}
+        : std::tuple<storage_ref_t<Rsc>...>(
+              rmcvref_first<std::remove_cvref_t<Rsc>>(
+                  world_accessor::resources(world))...) {}
 };
 
 namespace internal {
@@ -37,5 +51,6 @@ struct std::tuple_size<neutron::res<Resources...>> :
 
 template <std::size_t Index, neutron::resource_like... Resources>
 struct std::tuple_element<Index, neutron::res<Resources...>> {
-    using type = std::tuple_element_t<Index, std::tuple<Resources&...>>;
+    using type = std::tuple_element_t<
+        Index, std::tuple<neutron::storage_ref_t<Resources>...>>;
 };

@@ -10,6 +10,7 @@
     #include <utility>
 #endif
 #include "neutron/detail/ecs/fwd.hpp"
+#include "neutron/detail/ecs/params/res.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
@@ -22,10 +23,17 @@ struct _glob_storage {
     }
 };
 
+/**
+ * @brief Data shared by every world, one instance per type. `global<T&>`
+ * may write `T`; `global<T>` and `global<const T>` only read it, see
+ * `storage_ref_t`.
+ */
 ATOM_EXPORT template <typename... Methods>
-class global : public std::tuple<Methods&...> {
+class global : public std::tuple<storage_ref_t<Methods>...> {
 public:
-    global() : std::tuple<Methods&...>(_glob_storage<Methods>::instance()...) {}
+    global()
+        : std::tuple<storage_ref_t<Methods>...>(
+              _glob_storage<std::remove_cvref_t<Methods>>::instance()...) {}
 };
 
 namespace internal {
@@ -46,5 +54,5 @@ struct std::tuple_size<::neutron::global<Args...>> :
 
 template <std::size_t Index, typename... Args>
 struct std::tuple_element<Index, neutron::global<Args...>> {
-    using type = tuple_element_t<Index, tuple<Args&...>>;
+    using type = tuple_element_t<Index, tuple<neutron::storage_ref_t<Args>...>>;
 };

@@ -107,7 +107,7 @@ struct cat_or_insert<Tmp<Tys...>, T> {
     using type = Tmp<Tys..., T>;
 };
 ATOM_EXPORT template <typename TypeList, typename T>
-using cat_or_insert_t = typename cat_or_insert<TypeList, T>::type;
+using cat_or_insert_t = cat_or_insert<TypeList, T>::type;
 
 ATOM_EXPORT template <typename TypeList, typename T>
 struct get_if_exist;
@@ -301,6 +301,123 @@ public:
     }
 };
 
+/**
+ * @brief Facts about the dependency graph of a stage, derived once from
+ * `graph_builder<Tasks>::make()`.
+ */
+ATOM_EXPORT template <typename Tasks>
+struct system_graph {
+    static constexpr std::size_t count =
+        value_list_size_v<typename Tasks::spec_list>;
+
+    /// @brief Predecessors of each system: `predecessors[i]` lists the
+    /// systems that must finish before system i starts.
+    static constexpr auto predecessors = graph_builder<Tasks>::make();
+
+    /// @brief Number of predecessors of each system.
+    static constexpr auto in_degrees = [] {
+        std::array<std::uint16_t, count> result{};
+        for (std::size_t task = 0; task < count; ++task) {
+            result[task] =
+                static_cast<std::uint16_t>(predecessors[task].size());
+        }
+        return result;
+    }();
+
+    static constexpr std::size_t edge_count = [] {
+        std::size_t result = 0;
+        for (const auto& preds : predecessors) {
+            result += preds.size();
+        }
+        return result;
+    }();
+    static_assert(
+        edge_count <= 0xFFFF,
+        "too many dependencies in one stage: edges are indexed with 16 bits");
+
+private:
+    static constexpr auto _successors = [] {
+        std::array<std::uint16_t, count + 1> offsets{};
+        for (const auto& preds : predecessors) {
+            for (auto dependency : preds) {
+                ++offsets[dependency + 1];
+            }
+        }
+        for (std::size_t task = 0; task < count; ++task) {
+            offsets[task + 1] += offsets[task];
+        }
+        std::array<std::uint16_t, edge_count> succs{};
+        auto next = offsets;
+        for (std::size_t task = 0; task < count; ++task) {
+            for (auto dependency : predecessors[task]) {
+                succs[next[dependency]++] = static_cast<std::uint16_t>(task);
+            }
+        }
+        return std::pair{ offsets, succs };
+    }();
+
+    // Kahn's algorithm; stops early on a cycle.
+    static constexpr auto _topology = [] {
+        std::array<std::uint16_t, count> order{};
+        auto pending     = in_degrees;
+        std::size_t size = 0;
+        for (std::size_t task = 0; task < count; ++task) {
+            if (pending[task] == 0) {
+                order[size++] = static_cast<std::uint16_t>(task);
+            }
+        }
+        for (std::size_t head = 0; head < size; ++head) {
+            const auto task = order[head];
+            for (auto edge = _successors.first[task];
+                 edge != _successors.first[task + 1]; ++edge) {
+                const auto succ = _successors.second[edge];
+                if (--pending[succ] == 0) {
+                    order[size++] = succ;
+                }
+            }
+        }
+        return std::pair{ order, size };
+    }();
+
+public:
+    /// @brief Successors in CSR form: those of system i are
+    /// `successors[successor_offsets[i]]` up to
+    /// `successors[successor_offsets[i + 1]]`, ascending.
+    static constexpr auto successor_offsets = _successors.first;
+    static constexpr auto successors        = _successors.second;
+
+    /// @brief Whether the dependencies are free of cycles.
+    static constexpr bool acyclic = _topology.second == count;
+
+    /// @brief The systems in an order compatible with their dependencies;
+    /// only meaningful if `acyclic`.
+    static constexpr auto topological_order = _topology.first;
+
+    /// @brief `ancestors[i][j]`: system j must finish before system i
+    /// starts, directly or transitively. Two systems neither of which is an
+    /// ancestor of the other may run at the same time.
+    static constexpr auto ancestors = [] {
+        std::array<std::array<bool, count>, count> result{};
+        if constexpr (acyclic) {
+            for (auto task : topological_order) {
+                for (auto dependency : predecessors[task]) {
+                    result[task][dependency] = true;
+                    for (std::size_t k = 0; k < count; ++k) {
+                        result[task][k] =
+                            result[task][k] || result[dependency][k];
+                    }
+                }
+            }
+        }
+        return result;
+    }();
+
+    /// @brief Whether systems i and j are ordered by their dependencies.
+    static constexpr bool ordered(std::size_t i, std::size_t j) noexcept {
+        return ancestors[i][j] || ancestors[j][i];
+    }
+};
+
 ATOM_EXPORT enum class accessibility : std::uint8_t {
     read,
     write
@@ -353,37 +470,6 @@ consteval bool _systems_are_unique() noexcept {
                 I + 1, value_list_element_v<I, list_t>, Specs...>() ||
             ...);
     }(std::make_index_sequence<sizeof...(Specs)>());
-}
-
-template <stage Stage, system_spec... Specs>
-consteval bool _systems_have_loop() noexcept {
-    constexpr auto count = sizeof...(Specs);
-    auto graph = graph_builder<_add_systems_t<Stage, Specs...>>::make();
-    std::array<std::array<bool, count>, count> closure{};
-    for (std::size_t i = 0; i < count; ++i) {
-        for (auto task : graph[i]) {
-            closure[i][task] = true;
-        }
-    }
-
-    for (std::size_t i = 0; i < count; ++i) {
-        for (std::size_t j = 0; j < count; ++j) {
-            if (closure[i][j]) {
-                for (std::size_t k = 0; k < count; ++k) {
-                    // `|=` on bool reads as uninitialized under MSVC
-                    // constant evaluation (C2131)
-                    closure[i][k] = closure[i][k] || closure[j][k];
-                }
-            }
-        }
-    }
-
-    for (std::size_t i = 0; i < count; ++i) {
-        if (closure[i][i]) {
-            return true;
-        }
-    }
-    return false;
 }
 
 // Uniqueness, references and loops are checked by `internal::task_plan`,

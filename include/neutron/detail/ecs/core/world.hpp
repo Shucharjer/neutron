@@ -3,6 +3,7 @@
 #include "neutron/detail/ecs/fwd.hpp"
 
 #ifndef ATOM_BUILDING_MODULE
+    #include <array>
     #include <chrono>
     #include <cstddef>
     #include <memory>
@@ -24,6 +25,7 @@
 #include "neutron/detail/memory/rebind_alloc.hpp"
 #include "neutron/detail/tuple/shared_tuple.hpp"
 #include "neutron/detail/utility/macros.hpp"
+#include "neutron/execution.hpp"
 #include "neutron/memory.hpp"
 #include "neutron/metafn.hpp"
 #include "neutron/tuple.hpp"
@@ -148,9 +150,10 @@ public:
     }
 
     template <stage Stage, execution::scheduler Scheduler>
-    ATOM_ATTRS(ATOM_NODISCARD) execution::sender auto
-        run(Scheduler scheduler,
-            _time_point_t time = std::chrono::system_clock::now()) & {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    execution::sender auto run(
+        Scheduler scheduler,
+        _time_point_t time = _time_point_t::clock::now()) & {
         auto& tasks = std::get<static_cast<std::size_t>(Stage)>(this->tasks_);
         if constexpr (
             std::remove_reference_t<decltype(tasks)>::plan::count == 0) {
@@ -175,17 +178,7 @@ public:
     template <stage Stage, auto Function>
     void set_system_tick_rate(int rate) {
         using plan = internal::task_plan<decltype(get_tasks<Stage>())>;
-        constexpr auto index =
-            []<std::size_t... Indices>(std::index_sequence<Indices...>) {
-                std::size_t result = plan::count;
-                ((_task_spec_matches<
-                      value_list_element_v<Indices, typename plan::specs>,
-                      Function>()
-                      ? result = Indices
-                      : result),
-                 ...);
-                return result;
-            }(std::make_index_sequence<plan::count>{});
+        constexpr auto index = plan::template index_of<Function>();
         static_assert(
             index < plan::count, "system was not added to this stage");
         if constexpr (index < plan::count) {
@@ -199,6 +192,29 @@ public:
     }
 
 private:
+    // The command buffers of stage S are those from `_command_offsets[S]` up
+    // to `_command_offsets[S + 1]`, one per system taking a `command_list`, in
+    // the order of the systems.
+    static constexpr auto _command_offsets = []<std::size_t... Ss>(
+                                                 std::index_sequence<Ss...>) {
+        constexpr std::array<std::size_t, _stage_count> counts{
+            internal::task_plan<decltype(get_systems<static_cast<stage>(Ss)>(
+                Descriptor{}))>::command_list_count...
+        };
+        std::array<std::size_t, _stage_count + 1> result{};
+        for (std::size_t index = 0; index < _stage_count; ++index) {
+            result[index + 1] = result[index] + counts[index];
+        }
+        return result;
+    }(std::make_index_sequence<_stage_count>());
+
+    /// @brief The command buffers of the systems of `Stage`.
+    template <stage Stage>
+    command_buffer* _command_buffers() noexcept {
+        return command_buffers_.data() +
+               _command_offsets[static_cast<std::size_t>(Stage)];
+    }
+
     template <typename Query>
     struct _to_querior {
         using type = typename Query::template querior_type<Alloc>;
@@ -216,12 +232,31 @@ private:
 
     template <std::size_t... Is, typename Al>
     constexpr basic_world(std::index_sequence<Is...>, const Al& alloc)
-        : world_base<Alloc>(alloc),
-          queries_((static_cast<void>(Is), alloc)...) {}
+        : world_base<Alloc>(alloc), queries_((static_cast<void>(Is), alloc)...),
+          command_buffers_(_allocator_t<command_buffer>{ alloc }) {
+        command_buffers_.reserve(_command_offsets.back());
+        for (std::size_t index = 0; index < _command_offsets.back(); ++index) {
+            command_buffers_.emplace_back(alloc);
+        }
+    }
+
+    // Called where nothing else uses the world, see `basic_querior::sync`.
+    void _sync_queriors() {
+        constexpr auto count = type_list_size_v<queriors_type>;
+        if constexpr (count != 0) {
+            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
+                (queries_.template get<Is>().sync(*this), ...);
+            }(std::make_index_sequence<count>());
+        }
+    }
 
     ATOM_NO_UNIQUE_ADDR _shared_tuple<queriors_type> queries_;
     ATOM_NO_UNIQUE_ADDR _shared_tuple<resources_type> resources_;
     ATOM_NO_UNIQUE_ADDR _shared_tuple<locals_type> locals_;
+    _vector_t<command_buffer> command_buffers_;
+    // `stop_request` signals this source; the runtime points it at its own.
+    execution::inplace_stop_source own_stop_source_;
+    execution::inplace_stop_source* stop_source_ = &own_stop_source_;
 };
 
 ATOM_EXPORT template <typename Desc, unfancy_allocator Alloc>

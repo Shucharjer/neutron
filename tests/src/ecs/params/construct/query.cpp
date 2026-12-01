@@ -160,8 +160,8 @@ void test_parallel_systems_share_one_cached_query() {
     thread_pool_for_test::thread_pool pool;
 
     this_thread::sync_wait(envs.run<startup>(pool.get_scheduler(), {}));
-    // The world changed in startup, so every system sees a stale cache and
-    // they all race to synchronize it.
+    // The world changed in startup: the cache is synchronized once before
+    // update, then the four systems only read it.
     parallel_visits = 0;
     this_thread::sync_wait(envs.run<update>(pool.get_scheduler(), {}));
     require(parallel_visits == 16);

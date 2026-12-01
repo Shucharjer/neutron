@@ -6,12 +6,12 @@
     #include <chrono>
     #include <cstdint>
     #include <stdexcept>
-    #include <string>
+    #include <string_view>
+    #include <thread>
+    #include <vector>
     #include <neutron/detail/ecs/runtime/runtime.hpp>
     #include <neutron/ecs.hpp>
     #include <neutron/execution.hpp>
-    #include "neutron/detail/reflection/refl.hpp"
-    #include "neutron/print.hpp"
 #endif
 #include "require.hpp"
 #include "thread_pool.hpp"
@@ -28,87 +28,355 @@ using enum stage;
 static_assert(scheduler_provider<thread_pool>);
 static_assert(parallelism_scheduler_provider<thread_pool>);
 
-using alloc_t = std::allocator<std::byte>;
-
-using time_point = std::chrono::system_clock::time_point;
-
-/// Keeps the runtime running until the deadline passes.
+/// Records the hooks; stops after `frames` render frames.
 struct payload {
-    time_point tp;
+    std::thread::id main = std::this_thread::get_id();
+    int frames           = 0;
+    int polls            = 0;
+    int begins           = 0;
+    int ends             = 0;
+    bool off_main        = false;
 
-    payload(std::chrono::seconds seconds) noexcept
-        : tp(std::chrono::system_clock::now() + seconds) {}
-
-    bool poll_events() noexcept { return false; }
-
-    [[nodiscard]] bool is_running() const noexcept {
-        auto now = std::chrono::system_clock::now();
-        return now < tp;
+    void check_thread() {
+        off_main = off_main || std::this_thread::get_id() != main;
     }
 
-    void render_begin() {}
+    bool poll_events() {
+        check_thread();
+        ++polls;
+        return false;
+    }
 
-    void render_end() {}
+    bool is_running() {
+        check_thread();
+        return frames == 0 || ends < frames;
+    }
+
+    void render_begin() {
+        check_thread();
+        ++begins;
+    }
+
+    void render_end() {
+        check_thread();
+        ++ends;
+    }
 };
 
-void tick(global<std::uint32_t> glob) {
-    auto& [count] = glob;
+// --- one world, stopped by a system ---
+
+std::vector<int> lifecycle;
+void on_prestartup() { lifecycle.push_back(0); }
+void on_startup() { lifecycle.push_back(1); }
+void on_first() { lifecycle.push_back(2); }
+void on_update(stop_request stop, local<int> frames) {
+    auto& [count] = frames;
+    lifecycle.push_back(3);
+    if (++count == 100) {
+        stop.request_stop();
+    }
+}
+void on_postupdate() { lifecycle.push_back(4); }
+void on_last() { lifecycle.push_back(5); }
+void on_shutdown() { lifecycle.push_back(6); }
+
+void test_a_world_runs_its_stages_in_order_until_stopped() {
+    constexpr auto desc =
+        world_desc | add_systems<prestartup, &on_prestartup> |
+        add_systems<startup, &on_startup> | add_systems<first, &on_first> |
+        add_systems<update, &on_update> |
+        add_systems<postupdate, &on_postupdate> | add_systems<last, &on_last> |
+        add_systems<stage::shutdown, &on_shutdown>;
+    thread_pool pool(2);
+    payload hooks;
+    auto rt = make_runtime<desc>(pool, &hooks);
+
+    require(rt.run() == 0);
+
+    // The frame that requested the stop still finishes.
+    std::vector<int> expected{ 0, 1, 2 };
+    for (int frame = 0; frame < 100; ++frame) {
+        expected.push_back(3);
+        expected.push_back(4);
+    }
+    expected.push_back(5);
+    expected.push_back(6);
+    require(lifecycle == expected);
+    require_false(hooks.off_main);
+}
+
+// --- payload hooks ---
+
+std::atomic<int> render_runs     = 0;
+std::atomic<bool> render_on_main = false;
+std::thread::id main_thread;
+void render_pass() {
+    ++render_runs;
+    if (std::this_thread::get_id() == main_thread) {
+        render_on_main = true;
+    }
+}
+void events_pass() {}
+
+void test_hooks_run_on_the_main_thread_around_frames() {
+    constexpr auto desc = world_desc | enable_events | enable_render |
+                          add_systems<events, &events_pass> |
+                          add_systems<render, &render_pass>;
+    thread_pool pool(2);
+    payload hooks;
+    hooks.frames = 50;
+    main_thread  = std::this_thread::get_id();
+    auto rt      = make_runtime<desc>(pool, &hooks);
+
+    rt.run();
+
+    require(hooks.begins == 50);
+    require(hooks.ends == 50);
+    require(render_runs == 50);
+    // One poll per frame, and the one that saw `is_running()` turn false
+    // does not poll.
+    require(hooks.polls == 50);
+    require_false(hooks.off_main);
+    // Systems run on the pool, not on the thread of the hooks.
+    require_false(render_on_main.load());
+}
+
+// --- run_envs are not synchronized ---
+
+constexpr int frames_ahead   = 100;
+std::atomic<int> fast_frames = 0;
+std::atomic<int> slow_frames = 0;
+void fast_frame() {
+    ++fast_frames;
+    fast_frames.notify_all();
+}
+// Holds its frame loop until the other one is `frames_ahead` frames ahead: if
+// the loops were synchronized, the test would never end (and time out).
+void slow_frame(stop_request stop) {
+    ++slow_frames;
+    for (int seen = fast_frames.load(); seen < frames_ahead;
+         seen     = fast_frames.load()) {
+        fast_frames.wait(seen);
+    }
+    stop.request_stop();
+}
+
+void test_run_envs_advance_independently() {
+    constexpr auto fast =
+        world_desc | add_systems<update, &fast_frame> | execute<individual>;
+    constexpr auto slow =
+        world_desc | add_systems<update, &slow_frame> | execute<individual>;
+    thread_pool pool(2);
+    payload hooks;
+    auto rt = make_runtime<fast, slow>(pool, &hooks);
+
+    rt.run();
+
+    require(slow_frames == 1);
+    require(fast_frames >= frames_ahead);
+}
+
+// --- worlds of a group advance together ---
+
+void count_a(global<std::atomic<int>&> frames) {
+    auto& [count] = frames;
     ++count;
 }
+void count_b(global<std::atomic<int>&> frames, stop_request stop) {
+    auto& [count] = frames;
+    if (++count >= 200) {
+        stop.request_stop();
+    }
+}
+std::atomic<int> a_stages = 0;
+std::atomic<int> b_stages = 0;
+void stage_a() { ++a_stages; }
+void stage_b() { ++b_stages; }
 
-void println_ticks(global<std::uint32_t> glob) {
-    auto& [count] = glob;
-    println("ticks: {}", count);
+void test_worlds_of_a_group_run_every_frame_together() {
+    // `std::atomic` is concurrent_safe: both worlds may write it.
+    constexpr auto a = world_desc | add_systems<update, &count_a> |
+                       add_systems<postupdate, &stage_a>;
+    constexpr auto b = world_desc | add_systems<update, &count_b> |
+                       add_systems<postupdate, &stage_b>;
+    thread_pool pool(4);
+    payload hooks;
+    auto rt = make_runtime<a, b>(pool, &hooks);
+
+    rt.run();
+
+    require(a_stages == b_stages);
+    require(a_stages >= 100);
 }
 
-constexpr auto main_world = world_desc | add_systems<preupdate, &tick> |
-                            add_systems<stage::shutdown, &println_ticks>;
+// --- a failure stops everything and is rethrown ---
 
-void test_single_world_runs_until_payload_stops() {
-    thread_pool pool;
-    payload payload(3s);
-    auto rt = make_runtime<main_world>(pool, &payload);
-    rt.run();
+std::atomic<int> failing_frames   = 0;
+std::atomic<int> after_failure    = 0;
+std::atomic<int> failing_shutdown = 0;
+std::atomic<int> other_shutdown   = 0;
+void fail_at_frame_3() {
+    if (++failing_frames == 3) {
+        throw std::runtime_error("frame 3");
+    }
+}
+void after_failing() { ++after_failure; }
+void failing_world_shutdown() { ++failing_shutdown; }
+void other_frame() {}
+void other_world_shutdown() { ++other_shutdown; }
+
+void test_a_failure_stops_every_loop_and_is_rethrown() {
+    constexpr auto failing =
+        world_desc | execute<individual> |
+        add_systems<update, &fail_at_frame_3> |
+        add_systems<postupdate, &after_failing> |
+        add_systems<stage::shutdown, &failing_world_shutdown>;
+    constexpr auto other = world_desc | add_systems<update, &other_frame> |
+                           add_systems<stage::shutdown, &other_world_shutdown>;
+    thread_pool pool(2);
+    payload hooks;
+    auto rt     = make_runtime<failing, other>(pool, &hooks);
+    bool thrown = false;
+
+    try {
+        rt.run();
+    } catch (const std::runtime_error& error) {
+        thrown = std::string_view{ error.what() } == "frame 3";
+    }
+
+    require(thrown);
+    require(failing_frames == 3);
+    // The stages after the failing one are skipped, shutdown is not.
+    require(after_failure == 2);
+    require(failing_shutdown == 1);
+    require(other_shutdown == 1);
 }
 
-void test_individual_world_runs_beside_main_world() {
-    constexpr auto idvj_world = world_desc | add_systems<preupdate, &tick> |
-                                add_systems<stage::shutdown, &println_ticks> |
-                                execute<individual, tick_rate<128>>;
+// --- an inline scheduler does not grow the stack ---
 
-    thread_pool pool;
-    payload payload(3s);
-    auto rt = make_runtime<main_world, idvj_world>(pool, &payload);
-    rt.run();
+struct inline_provider {
+    static auto get_scheduler() noexcept {
+        return execution::inline_scheduler{};
+    }
+};
+
+void inline_frame(stop_request stop, local<int> frames) {
+    auto& [count] = frames;
+    if (++count == 200000) {
+        stop.request_stop();
+    }
 }
 
-void test_worlds_in_the_same_group_run_together() {
-    constexpr auto same_group = world_desc | add_systems<preupdate, &tick> |
-                                add_systems<stage::shutdown, &println_ticks> |
-                                execute<tick_rate<128>>;
+void test_many_frames_on_an_inline_scheduler() {
+    constexpr auto desc = world_desc | add_systems<update, &inline_frame>;
+    inline_provider provider;
+    payload hooks;
+    auto rt = make_runtime<desc>(provider, &hooks);
 
-    thread_pool pool;
-    payload payload(3s);
-    auto rt = make_runtime<main_world, same_group>(pool, &payload);
-    rt.run();
+    require(rt.run() == 0);
 }
 
-void test_worlds_in_different_groups_run_together() {
-    constexpr auto another_group =
-        world_desc | add_systems<preupdate, &tick> |
-        add_systems<stage::shutdown, &println_ticks> |
-        execute<group<1>, tick_rate<128>>;
+// --- run() ---
 
-    thread_pool pool;
-    payload payload(3s);
-    auto rt = make_runtime<main_world, another_group>(pool, &payload);
-    rt.run();
+int prestartup_runs = 0;
+void count_prestartup() { ++prestartup_runs; }
+void stop_at_once(stop_request stop) { stop.request_stop(); }
+
+constexpr auto stopping_world = world_desc |
+                                add_systems<prestartup, &count_prestartup> |
+                                add_systems<update, &stop_at_once>;
+
+void test_run_returns_at_once_if_stopped_before() {
+    thread_pool pool(1);
+    payload hooks;
+    auto rt         = make_runtime<stopping_world>(pool, &hooks);
+    prestartup_runs = 0;
+    rt.request_stop();
+
+    require(rt.run() == 0);
+
+    require(prestartup_runs == 0);
+}
+
+void test_run_may_only_be_called_once() {
+    thread_pool pool(1);
+    payload hooks;
+    auto rt         = make_runtime<stopping_world>(pool, &hooks);
+    prestartup_runs = 0;
+    require(rt.run() == 0);
+    bool rejected = false;
+
+    try {
+        static_cast<void>(rt.run());
+    } catch (const std::logic_error&) {
+        rejected = true;
+    }
+
+    require(rejected);
+    require(prestartup_runs == 1);
+}
+
+// --- one hop per frame ---
+
+/// Counts the hops onto the inline scheduler.
+struct counting_scheduler {
+    using scheduler_concept = execution::scheduler_tag;
+    int* count;
+
+    auto schedule() const noexcept {
+        ++*count;
+        return execution::schedule(execution::inline_scheduler{});
+    }
+
+    // beman requires the query, stdexec defaults it.
+    static constexpr auto
+        query(execution::get_forward_progress_guarantee_t) noexcept {
+        return execution::forward_progress_guarantee::weakly_parallel;
+    }
+
+    bool operator==(const counting_scheduler&) const noexcept = default;
+};
+
+struct counting_provider {
+    int count = 0;
+    auto get_scheduler() noexcept { return counting_scheduler{ &count }; }
+};
+
+constexpr int counted_frames = 10;
+void chain_a() {}
+void chain_b() {}
+void chain_c(stop_request stop, local<int> frames) {
+    auto& [count] = frames;
+    if (++count == counted_frames) {
+        stop.request_stop();
+    }
+}
+
+void test_a_frame_hops_onto_the_scheduler_once() {
+    constexpr auto desc = world_desc | add_systems<startup, &chain_a> |
+                          add_systems<
+                              update, &chain_a, { &chain_b, after<&chain_a> },
+                              { &chain_c, after<&chain_b> }>;
+    counting_provider provider;
+    payload hooks;
+    auto rt = make_runtime<desc>(provider, &hooks);
+
+    require(rt.run() == 0);
+
+    // `startup` hops itself; each frame hops once, then its stages start
+    // inline, and the chain runs inline.
+    require(provider.count == 1 + counted_frames);
 }
 
 extern "C++" int main() {
-    test_single_world_runs_until_payload_stops();
-    test_individual_world_runs_beside_main_world();
-    test_worlds_in_the_same_group_run_together();
-    test_worlds_in_different_groups_run_together();
+    test_a_world_runs_its_stages_in_order_until_stopped();
+    test_hooks_run_on_the_main_thread_around_frames();
+    test_run_envs_advance_independently();
+    test_worlds_of_a_group_run_every_frame_together();
+    test_a_failure_stops_every_loop_and_is_rethrown();
+    test_many_frames_on_an_inline_scheduler();
+    test_run_returns_at_once_if_stopped_before();
+    test_run_may_only_be_called_once();
+    test_a_frame_hops_onto_the_scheduler_once();
     return neutron_test::result();
 }

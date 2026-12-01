@@ -22,8 +22,9 @@ struct construct_from_world_t<Stage, Sys, query<Filters...>> {
 
         using querior_t =
             typename arg_t::template querior_type<typename World::allocator_type>;
+        // Synchronized by the runtime before the stage, see
+        // `basic_querior::sync`.
         auto& querior = get_first<querior_t>(world_accessor::queries(world));
-        querior.sync(world);
         return arg_t{ querior };
     }
 };

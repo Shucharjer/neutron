@@ -139,6 +139,10 @@ private:
     std::tuple<Components...> comps_;
 };
 
+// A command whose entity is no longer alive when the buffer is applied, e.g.
+// killed by a command applied before it, is skipped. That is expected to be
+// rare, hence the branch hints.
+
 template <typename Alloc, component... Components>
 class _add_comps_for_fut :
     _command_impl_base<_add_comps_for_fut<Alloc, Components...>, Alloc> {
@@ -149,7 +153,9 @@ public:
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) {
         const auto entity = future_map[fut_.get()];
-        world.template add_components<Components...>(entity);
+        if (world.is_alive(entity)) [[likely]] {
+            world.template add_components<Components...>(entity);
+        }
     }
 
 private:
@@ -164,7 +170,9 @@ public:
     constexpr _add_comps(entity_t entity) : entity_(entity) {}
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) {
-        world.template add_components<Components...>(entity_);
+        if (world.is_alive(entity_)) [[likely]] {
+            world.template add_components<Components...>(entity_);
+        }
     }
 
 private:
@@ -185,12 +193,14 @@ public:
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) {
         const auto entity = future_map[fut_.get()];
-        std::apply(
-            [entity, &world](auto&&... comps) {
-                world.add_components(
-                    entity, std::forward<decltype(comps)>(comps)...);
-            },
-            std::move(comps_));
+        if (world.is_alive(entity)) [[likely]] {
+            std::apply(
+                [entity, &world](auto&&... comps) {
+                    world.add_components(
+                        entity, std::forward<decltype(comps)>(comps)...);
+                },
+                std::move(comps_));
+        }
     }
 
 private:
@@ -210,12 +220,14 @@ public:
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) {
         const auto entity = entity_;
-        std::apply(
-            [entity, &world](auto&&... comps) {
-                world.add_components(
-                    entity, std::forward<decltype(comps)>(comps)...);
-            },
-            std::move(comps_));
+        if (world.is_alive(entity)) [[likely]] {
+            std::apply(
+                [entity, &world](auto&&... comps) {
+                    world.add_components(
+                        entity, std::forward<decltype(comps)>(comps)...);
+                },
+                std::move(comps_));
+        }
     }
 
 private:
@@ -233,7 +245,9 @@ public:
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) {
         const auto entity = future_map[fut_.get()];
-        world.template remove_components<Components...>(entity);
+        if (world.is_alive(entity)) [[likely]] {
+            world.template remove_components<Components...>(entity);
+        }
     }
 
 private:
@@ -249,7 +263,9 @@ public:
     _remove_comps(entity_t entity) noexcept : entity_(entity) {}
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) {
-        world.template remove_components<Components...>(entity_);
+        if (world.is_alive(entity_)) [[likely]] {
+            world.template remove_components<Components...>(entity_);
+        }
     }
 
 private:
@@ -264,8 +280,10 @@ public:
     _kill_fut(future_entity_t fut) noexcept : fut_(fut) {}
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) noexcept {
-        const auto eneity = future_map[fut_.get()];
-        world.kill(eneity);
+        const auto entity = future_map[fut_.get()];
+        if (world.is_alive(entity)) [[likely]] {
+            world.kill(entity);
+        }
     }
 
 private:
@@ -280,7 +298,9 @@ public:
     _kill(entity_t entity) noexcept : entity_(entity) {}
 
     void invoke(world_base<Alloc>& world, future_map_t& future_map) {
-        world.kill(entity_);
+        if (world.is_alive(entity_)) [[likely]] {
+            world.kill(entity_);
+        }
     }
 
 private:
@@ -302,7 +322,7 @@ class alignas(std::hardware_destructive_interference_size) command_buffer {
     using _command_base = _command::_command_base<Alloc>;
 
     static constexpr std::size_t block_size = 1024U << 4UL; // 16kB
-    static constexpr auto default_align = static_cast<std::align_val_t>(16);
+    static constexpr auto default_align     = static_cast<std::align_val_t>(16);
 
     struct _ptr_deletor {
         constexpr void operator()(std::byte* ptr) noexcept {

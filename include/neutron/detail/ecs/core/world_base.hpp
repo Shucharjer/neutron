@@ -485,7 +485,7 @@ template <unfancy_allocator Alloc>
 template <component... Components>
 constexpr void world_base<Alloc>::_emplace_new_entity(entity_t entity) {
     using namespace neutron;
-    using list              = type_list<Components...>;
+    using list                   = type_list<Components...>;
     constexpr std::uint64_t hash = make_array_hash<list>();
 
     const auto index = _get_index(entity);
@@ -507,7 +507,7 @@ template <unfancy_allocator Alloc>
 template <component... Components, compatible_range<entity_t> Rng>
 constexpr void world_base<Alloc>::_emplace_new_entities(Rng& range) {
     using namespace neutron;
-    using list              = type_list<Components...>;
+    using list                   = type_list<Components...>;
     constexpr std::uint64_t hash = make_array_hash<list>();
 
     auto bind_archetype = [this](archetype* target_archetype) noexcept {
@@ -559,7 +559,7 @@ template <component... Components>
 constexpr void world_base<Alloc>::_emplace_new_entity(
     entity_t entity, Components&&... components) {
     using namespace neutron;
-    using list              = type_list<std::remove_cvref_t<Components>...>;
+    using list = type_list<std::remove_cvref_t<Components>...>;
     constexpr std::uint64_t hash = make_array_hash<list>();
 
     const auto index = _get_index(entity);
@@ -582,7 +582,7 @@ template <component... Components, compatible_range<entity_t> Rng>
 constexpr void world_base<Alloc>::_emplace_new_entities(
     Rng& range, Components&&... components) {
     using namespace neutron;
-    using list              = type_list<std::remove_cvref_t<Components>...>;
+    using list = type_list<std::remove_cvref_t<Components>...>;
     constexpr std::uint64_t hash = make_array_hash<list>();
 
     auto bind_archetype = [this](archetype* target_archetype) noexcept {
@@ -693,7 +693,7 @@ template <unfancy_allocator Alloc>
 template <component... Components>
 constexpr void world_base<Alloc>::add_components(entity_t entity) {
     using namespace neutron;
-    using tlist             = type_list<std::remove_cvref_t<Components>...>;
+    using tlist = type_list<std::remove_cvref_t<Components>...>;
     constexpr std::uint64_t hash = make_array_hash<tlist>();
 
     const auto index           = _get_index(entity);
@@ -777,7 +777,7 @@ template <unfancy_allocator Alloc>
 template <component... Components>
 constexpr void world_base<Alloc>::remove_components(entity_t entity) {
     using namespace neutron;
-    using tlist             = type_list<std::remove_cvref_t<Components>...>;
+    using tlist = type_list<std::remove_cvref_t<Components>...>;
     constexpr std::uint64_t hash = make_array_hash<tlist>();
 
     const auto index           = _get_index(entity);

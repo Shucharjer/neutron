@@ -289,8 +289,11 @@ if(BUILD_NEUTRON_TESTING)
         ecs/core/slice.cpp
         ecs/core/world_base.cpp
         ecs/params/construct/local.cpp
+        ecs/runtime/access.cpp
         ecs/runtime/run_env.cpp
         ecs/runtime/runtime.cpp
+        ecs/runtime/stage_sender.cpp
+        ecs/runtime/timer.cpp
         ecs/utility/anchor.cpp
         fstream/file_map.cpp
         fstream/file_window.cpp

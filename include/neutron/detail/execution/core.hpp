@@ -17,6 +17,8 @@ ATOM_EXPORT namespace neutron::this_thread {
     #ifndef ATOM_BUILDING_MODULE
         #include <stdexec/execution.hpp>
     #endif
+    // Whether `execution::task` and `execution::inline_scheduler` exist.
+    #define ATOM_EXECUTION_HAS_TASK 1
 
 namespace neutron {
 
@@ -43,6 +45,12 @@ ATOM_EXPORT using ::stdexec::sync_wait;
     #ifndef ATOM_BUILDING_MODULE
         #include <execution>  // IWYU pragma: export
         #include <stop_token> // IWYU pragma: export
+    #endif
+    // `std::execution::task` and `inline_scheduler` come with P3552.
+    #if defined(__cpp_lib_task)
+        #define ATOM_EXECUTION_HAS_TASK 1
+    #else
+        #define ATOM_EXECUTION_HAS_TASK 0
     #endif
 
 namespace neutron {
@@ -76,6 +84,7 @@ ATOM_EXPORT namespace execution {
     #ifndef ATOM_BUILDING_MODULE
         #include <beman/execution/execution.hpp>
     #endif
+    #define ATOM_EXECUTION_HAS_TASK 1
 
 namespace neutron {
 
