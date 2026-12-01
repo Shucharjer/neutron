@@ -167,11 +167,6 @@ if(NEUTRON_BUILD_DOCS)
 endif()
 
 if(NEUTRON_BUILD_MODULE)
-  if(NOT CMAKE_GENERATOR MATCHES "Ninja")
-    message(FATAL_ERROR
-      "NEUTRON_BUILD_MODULE requires a Ninja generator, but the generator is "
-      "'${CMAKE_GENERATOR}'.")
-  endif()
   if((CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
       CMAKE_CXX_COMPILER_VERSION VERSION_LESS 15) OR
      (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND

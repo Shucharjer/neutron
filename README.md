@@ -54,7 +54,9 @@ Configure with `-DNEUTRON_BUILD_MODULE=ON` and link `neutron_module` (alias
 `atom::neutron_module`). Everything is then a module, from C++20 on: the
 standard library (`std`, built from the sources the standard library ships),
 the execution backend (`stdexec` or `beman.execution`) and `neutron`. It needs
-a Ninja generator and GCC 15+ or Clang 18.1.2+ with libc++/libstdc++.
+GCC 15+ or Clang 18.1.2+ with libc++/libstdc++, and a CMake generator that
+supports C++20 modules (see
+[cmake-cxxmodules(7)](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html)).
 
 Linking `neutron_module` defines `ATOM_USES_MODULES`, which turns every public
 header of neutron into its macros plus `import std; import neutron;`, so the
