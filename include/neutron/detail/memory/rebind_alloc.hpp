@@ -9,11 +9,10 @@ namespace neutron {
 
 ATOM_EXPORT template <typename Alloc, typename Ty>
 struct rebind_alloc {
-    using type =
-        typename std::allocator_traits<Alloc>::template rebind_alloc<Ty>;
+    using type = std::allocator_traits<Alloc>::template rebind_alloc<Ty>;
 };
 
 ATOM_EXPORT template <typename Alloc, typename Ty>
-using rebind_alloc_t = typename rebind_alloc<Alloc, Ty>::type;
+using rebind_alloc_t = rebind_alloc<Alloc, Ty>::type;
 
 } // namespace neutron

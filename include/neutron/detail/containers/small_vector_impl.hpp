@@ -35,8 +35,7 @@ class small_vector<Ty, Count, Alloc> {
     static_assert(Count != 0, "Count must be non-zero");
 
     template <typename T>
-    using _allocator_t =
-        typename std::allocator_traits<Alloc>::template rebind_alloc<T>;
+    using _allocator_t = std::allocator_traits<Alloc>::template rebind_alloc<T>;
 
 public:
     using value_type      = Ty;

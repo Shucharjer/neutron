@@ -7,6 +7,7 @@
     #include <chrono>
     #include <cstddef>
     #include <memory>
+    #include <numeric>
     #include <stdexcept>
     #include <tuple>
     #include <vector>
@@ -42,7 +43,7 @@ public:
     }
 
 protected:
-    _time_point_t _last_update{};
+    _time_point_t _last_update;
 };
 
 template <typename Descriptor>
@@ -92,7 +93,7 @@ private:
 template <typename Descriptor>
 class _basic_world_task_base : public _basic_world_tick_rate_t<Descriptor> {
 protected:
-    ATOM_NO_UNIQUE_ADDR internal::world_tasks<Descriptor> tasks_;
+    ATOM_NO_UNIQUE_ADDR internal::world_tasks<Descriptor> _tasks;
 };
 
 ATOM_EXPORT template <
@@ -156,7 +157,7 @@ public:
     execution::sender auto run(
         Scheduler scheduler,
         _time_point_t time = _time_point_t::clock::now()) & {
-        auto& tasks = std::get<static_cast<std::size_t>(Stage)>(this->tasks_);
+        auto& tasks = std::get<static_cast<std::size_t>(Stage)>(this->_tasks);
         if constexpr (
             std::remove_reference_t<decltype(tasks)>::plan::count == 0) {
             return execution::just();
@@ -169,7 +170,7 @@ public:
                     tasks.clock.due(time, this->get_tick_interval()),
                     std::move(sender) | execution::then([&tasks, time] {
                         tasks.clock.complete(time);
-                    })
+                    }),
                 };
             } else {
                 return sender;
@@ -188,7 +189,7 @@ public:
                 is_hifreq_stage(Stage) && plan::tick_rates[index] < 0,
                 "system requires dynamic_tick_rate in a high-frequency stage");
             auto& tasks =
-                std::get<static_cast<std::size_t>(Stage)>(this->tasks_);
+                std::get<static_cast<std::size_t>(Stage)>(this->_tasks);
             std::get<index>(tasks.clocks).set_tick_rate(rate);
         }
     }
@@ -204,9 +205,7 @@ private:
                 Descriptor{}))>::command_list_count...
         };
         std::array<std::size_t, _stage_count + 1> result{};
-        for (std::size_t index = 0; index < _stage_count; ++index) {
-            result[index + 1] = result[index] + counts[index];
-        }
+        std::inclusive_scan(counts.begin(), counts.end(), result.begin() + 1);
         return result;
     }(std::make_index_sequence<_stage_count>());
 
@@ -219,7 +218,7 @@ private:
 
     template <typename Query>
     struct _to_querior {
-        using type = typename Query::template querior_type<Alloc>;
+        using type = Query::template querior_type<Alloc>;
     };
 
     /// @brief One cached querior per distinct query requested by a system.
