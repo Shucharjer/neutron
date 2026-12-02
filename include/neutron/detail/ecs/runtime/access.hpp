@@ -21,8 +21,12 @@
 #include "neutron/detail/ecs/params/query.hpp"
 #include "neutron/detail/ecs/params/res.hpp"
 #include "neutron/detail/ecs/params/stop_request.hpp"
+#include "neutron/detail/metafn/cat.hpp"
+#include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/definition.hpp"
+#include "neutron/detail/metafn/element.hpp"
+#include "neutron/detail/metafn/size.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/metafn.hpp"
 
 namespace neutron {
 

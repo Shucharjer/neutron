@@ -14,9 +14,10 @@
     #include <utility>
 #endif
 #include "neutron/detail/ecs/params/commands.hpp" // IWYU pragma: keep
-#include "neutron/detail/utility/macros.hpp"
+#include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/metafn/rebind.hpp"
-#include "neutron/reflection.hpp"
+#include "neutron/detail/reflection/refl.hpp"
+#include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
 

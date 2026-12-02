@@ -15,17 +15,18 @@
     #include <utility>
     #include <vector>
 #endif
-#include "neutron/concepts.hpp"
+#include "neutron/detail/concepts/allocator.hpp"
+#include "neutron/detail/containers/flat_hash_map_impl.hpp"
 #include "neutron/detail/ecs/concepts/component.hpp"
 #include "neutron/detail/ecs/core/archetype.hpp"
+#include "neutron/detail/memory/rebind_alloc.hpp"
+#include "neutron/detail/memory/using_allocator.hpp"
+#include "neutron/detail/metafn/definition.hpp"
 #include "neutron/detail/ranges/concepts.hpp"
+#include "neutron/detail/reflection/hash.hpp"
 #include "neutron/detail/reflection/refl.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/flat_hash_map.hpp"
-#include "neutron/memory.hpp"
-#include "neutron/metafn.hpp"
-#include "neutron/reflection.hpp"
-#include "neutron/utility.hpp"
+#include "neutron/detail/utility/spreader.hpp"
 
 namespace neutron {
 

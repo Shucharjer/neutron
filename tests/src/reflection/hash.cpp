@@ -3,6 +3,7 @@
 #ifndef ATOM_USES_MODULES
     #include <concepts>
     #include <tuple>
+    #include <neutron/concepts.hpp>
     #include <neutron/metafn.hpp>
     #include <neutron/reflection.hpp>
 #endif

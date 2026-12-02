@@ -18,9 +18,9 @@
     #include <utility>
     #include <vector>
 #endif
+#include "neutron/detail/containers/flat_hash_map_impl.hpp"
 #include "neutron/detail/utility/completion_guard.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/flat_hash_map.hpp"
 
 namespace neutron {
 

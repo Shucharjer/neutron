@@ -8,7 +8,7 @@
         #include <utility>
     #endif
 #else
-    #include "neutron/type_traits.hpp"
+    #include "neutron/detail/type_traits/same_cvref.hpp"
 #endif
 
 namespace neutron {

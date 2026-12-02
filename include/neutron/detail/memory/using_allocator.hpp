@@ -6,10 +6,9 @@
     #include <type_traits>
     #include <utility>
 #endif
-#include "neutron/concepts.hpp"
 #include "neutron/detail/concepts/allocator.hpp"
+#include "neutron/detail/concepts/nothrow_conditional_movable.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/utility.hpp"
 
 namespace neutron {
 

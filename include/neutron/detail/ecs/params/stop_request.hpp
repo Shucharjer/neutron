@@ -2,8 +2,8 @@
 #pragma once
 #include "neutron/detail/ecs/core/world_accessor.hpp"
 #include "neutron/detail/ecs/fwd.hpp"
+#include "neutron/detail/execution/core.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/execution.hpp"
 
 namespace neutron {
 

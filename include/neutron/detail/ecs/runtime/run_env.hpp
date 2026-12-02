@@ -16,8 +16,10 @@
 #include "neutron/detail/execution/core.hpp"
 #include "neutron/detail/lockfree/hardware_destructive_interference_size.hpp"
 #include "neutron/detail/metafn/definition.hpp"
+#include "neutron/detail/metafn/element.hpp"
+#include "neutron/detail/metafn/filter.hpp"
+#include "neutron/detail/metafn/rebind.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/metafn.hpp"
 
 namespace neutron {
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
 

@@ -4,6 +4,7 @@
     #include <array>
     #include <string_view>
 #endif
+#include "neutron/detail/reflection/legacy/member_count.hpp"
 #include "neutron/detail/reflection/legacy/tuple_view.hpp"
 #include "neutron/detail/utility/macros.hpp"
 

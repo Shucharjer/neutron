@@ -19,8 +19,8 @@
 #include "neutron/detail/ecs/core/world_accessor.hpp"
 #include "neutron/detail/ecs/runtime/run_env.hpp"
 #include "neutron/detail/ecs/runtime/timer.hpp"
+#include "neutron/detail/execution/core.hpp" // IWYU pragma: keep
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/execution.hpp" // IWYU pragma: keep
 
 namespace neutron {
 

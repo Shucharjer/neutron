@@ -7,9 +7,8 @@
 #endif
 #include "neutron/detail/ecs/core/archetype.hpp"
 #include "neutron/detail/ecs/core/world_base.hpp"
+#include "neutron/detail/memory/rebind_alloc.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/ecs.hpp"
-#include "neutron/memory.hpp"
 
 namespace neutron {
 

@@ -8,13 +8,15 @@
     #include <type_traits>
     #include <utility>
 #endif
+#include "neutron/detail/containers/inplace_vector_impl.hpp"
 #include "neutron/detail/ecs/concepts/stage.hpp"
 #include "neutron/detail/metafn/definition.hpp"
 #include "neutron/detail/metafn/element.hpp"
+#include "neutron/detail/metafn/filter.hpp"
+#include "neutron/detail/metafn/size.hpp"
+#include "neutron/detail/metafn/specific.hpp"
 #include "neutron/detail/string/tstring.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/inplace_vector.hpp"
-#include "neutron/metafn.hpp"
 
 namespace neutron {
 

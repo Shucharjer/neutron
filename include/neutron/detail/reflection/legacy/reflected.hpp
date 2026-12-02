@@ -4,9 +4,13 @@
     #include <string_view>
     #include <tuple>
 #endif
+#include "neutron/detail/concepts/value.hpp"
 #include "neutron/detail/reflection/legacy/concepts.hpp"
 #include "neutron/detail/reflection/legacy/destroy.hpp"
 #include "neutron/detail/reflection/legacy/hash_of.hpp"
+#include "neutron/detail/reflection/legacy/member_count.hpp"
+#include "neutron/detail/reflection/legacy/member_names.hpp"
+#include "neutron/detail/reflection/legacy/member_offset.hpp"
 #include "neutron/detail/reflection/legacy/member_traits.hpp"
 #include "neutron/detail/reflection/legacy/name_of.hpp"
 #include "neutron/detail/reflection/type_traits.hpp"

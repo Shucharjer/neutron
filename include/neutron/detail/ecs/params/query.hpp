@@ -13,10 +13,16 @@
 #endif
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/core/querior.hpp"
-#include "neutron/detail/utility/macros.hpp"
+#include "neutron/detail/metafn/cat.hpp"
 #include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/export.hpp"
+#include "neutron/detail/metafn/expose.hpp"
+#include "neutron/detail/metafn/filter.hpp"
+#include "neutron/detail/metafn/rebind.hpp"
+#include "neutron/detail/metafn/size.hpp"
 #include "neutron/detail/tuple/shared_tuple.hpp"
 #include "neutron/detail/type_traits/same_cvref.hpp"
+#include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
 

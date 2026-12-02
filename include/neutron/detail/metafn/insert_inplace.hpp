@@ -10,7 +10,6 @@
 #include "neutron/detail/metafn/specific.hpp"
 #include "neutron/detail/metafn/substitute.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/metafn.hpp"
 
 namespace neutron {
 

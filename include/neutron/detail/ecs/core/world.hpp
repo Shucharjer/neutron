@@ -22,13 +22,15 @@
 #include "neutron/detail/ecs/core/world_base.hpp"
 #include "neutron/detail/ecs/runtime/tasks.hpp"
 #include "neutron/detail/ecs/utility/byte_allocator.hpp"
+#include "neutron/detail/execution/core.hpp"
 #include "neutron/detail/memory/rebind_alloc.hpp"
+#include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/export.hpp"
+#include "neutron/detail/metafn/rebind.hpp"
+#include "neutron/detail/metafn/size.hpp"
+#include "neutron/detail/metafn/unique.hpp"
 #include "neutron/detail/tuple/shared_tuple.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/execution.hpp"
-#include "neutron/memory.hpp"
-#include "neutron/metafn.hpp"
-#include "neutron/tuple.hpp"
 
 namespace neutron {
 

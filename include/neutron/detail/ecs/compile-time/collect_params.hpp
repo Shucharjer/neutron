@@ -2,10 +2,15 @@
 #ifndef ATOM_BUILDING_MODULE
     #include <type_traits>
 #endif
-#include "neutron/concepts.hpp"
+#include "neutron/detail/concepts/instance_of.hpp"
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/compile-time/queries.hpp"
-#include "neutron/metafn.hpp"
+#include "neutron/detail/metafn/cat.hpp"
+#include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/definition.hpp"
+#include "neutron/detail/metafn/export.hpp"
+#include "neutron/detail/metafn/filter.hpp"
+#include "neutron/detail/metafn/from.hpp"
 
 #include "neutron/detail/ecs/params/local.hpp"
 #include "neutron/detail/ecs/params/res.hpp"

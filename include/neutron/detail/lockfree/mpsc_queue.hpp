@@ -8,9 +8,9 @@
 #endif
 #include "neutron/detail/lockfree/intrusive_mpsc_queue.hpp"
 #include "neutron/detail/lockfree/node.hpp"
+#include "neutron/detail/memory/freeable_bytes.hpp"
 #include "neutron/detail/memory/rebind_alloc.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/memory.hpp"
 
 namespace neutron {
 

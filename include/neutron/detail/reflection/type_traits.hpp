@@ -6,7 +6,7 @@
     #include <ranges>
     #include <type_traits>
 #endif
-#include "neutron/concepts.hpp"
+#include "neutron/detail/concepts/map_like.hpp"
 #include "neutron/detail/concepts/trivially_relocatible.hpp"
 #include "neutron/detail/concepts/tuple_like.hpp"
 #include "neutron/detail/utility/macros.hpp"

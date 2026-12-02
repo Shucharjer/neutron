@@ -4,7 +4,7 @@
     #include <array>
     #include <type_traits>
 #endif
-#include "neutron/concepts.hpp"
+#include "neutron/detail/concepts/allocator.hpp"
 #include "neutron/detail/ecs/core/archetype.hpp"
 #include "neutron/detail/ecs/fwd.hpp"
 #include "neutron/detail/utility/macros.hpp"

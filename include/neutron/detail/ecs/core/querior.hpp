@@ -10,15 +10,20 @@
     #include <type_traits>
     #include <vector>
 #endif
-#include "neutron/concepts.hpp"
+#include "neutron/detail/concepts/allocator.hpp"
 #include "neutron/detail/concepts/nonempty.hpp"
 #include "neutron/detail/ecs/concepts/bundle.hpp"
 #include "neutron/detail/ecs/core/archetype.hpp"
 #include "neutron/detail/ecs/core/slice.hpp"
 #include "neutron/detail/ecs/core/world_accessor.hpp"
+#include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/definition.hpp"
+#include "neutron/detail/metafn/expose.hpp"
+#include "neutron/detail/metafn/filter.hpp"
+#include "neutron/detail/metafn/rebind.hpp"
+#include "neutron/detail/metafn/specific.hpp"
 #include "neutron/detail/type_traits/same_cvref.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/metafn.hpp"
 
 namespace neutron {
 

@@ -2,6 +2,7 @@
 #pragma once
 #ifndef ATOM_BUILDING_MODULE
     #include <type_traits>
+    #include <utility>
 #endif
 #include "neutron/detail/utility/macros.hpp"
 

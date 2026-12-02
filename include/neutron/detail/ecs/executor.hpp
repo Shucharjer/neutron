@@ -4,11 +4,11 @@
     #include <atomic>
     #include <cstddef>
 #endif
+#include "neutron/detail/containers/inplace_vector_impl.hpp"
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/fwd.hpp"
+#include "neutron/detail/execution/core.hpp"
 #include "neutron/detail/utility/macros.hpp"
-#include "neutron/execution.hpp"
-#include "neutron/inplace_vector.hpp"
 // #include "neutron/stop_token.hpp"
 
 namespace neutron {
