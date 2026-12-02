@@ -7,6 +7,10 @@
 #endif
 #include "require.hpp"
 
+// With reflection, only the legacy reflection uses `offset_helper`, so the
+// module does not contain it.
+#if !(defined(ATOM_USES_MODULES) && ATOM_HAS_REFLECTION)
+
 using neutron::_refl::_offset_mapping;
 using neutron::_refl::offset_helper;
 
@@ -28,7 +32,11 @@ void test_every_offset_maps_to_member_at_that_offset() {
 
 } // namespace
 
+#endif
+
 extern "C++" int main() {
+#if !(defined(ATOM_USES_MODULES) && ATOM_HAS_REFLECTION)
     test_every_offset_maps_to_member_at_that_offset();
+#endif
     return neutron_test::result();
 }
