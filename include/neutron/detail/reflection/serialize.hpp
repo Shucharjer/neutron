@@ -123,8 +123,9 @@ requires(!one_of<T, __uint128_t, __int128_t>)
 #endif
 struct serialize_t<bitstream, T> {
     void operator()(bitstream& bs, T val) const noexcept {
-        *reinterpret_cast<T*>(_bitviewer::data(bs)) = val;
-        _bitviewer::data(bs) += sizeof(T);
+        auto& data = _bitviewer::data(bs);
+        std::memcpy(data, &val, sizeof(T));
+        data += sizeof(T);
         _bitviewer::length(bs) -= sizeof(T);
     }
 };
@@ -133,8 +134,9 @@ struct serialize_t<bitstream, T> {
 template <one_of<__uint128_t, __int128_t> T>
 struct serialize_t<bitstream, T> {
     void operator()(bitstream& bs, T val) const noexcept {
-        *reinterpret_cast<T*>(_bitviewer::data(bs)) = val;
-        _bitviewer::data(bs) += sizeof(T);
+        auto& data = _bitviewer::data(bs);
+        std::memcpy(data, &val, sizeof(T));
+        data += sizeof(T);
         _bitviewer::length(bs) -= sizeof(T);
     }
 };
@@ -147,7 +149,7 @@ requires(!one_of<T, __uint128_t, __int128_t>)
 struct deserialize_t<bitstream, T> {
     void operator()(bitstream& bs, T& val) const noexcept {
         auto& data = _bitviewer::data(bs);
-        val        = *reinterpret_cast<T*>(data);
+        std::memcpy(&val, data, sizeof(T));
         data += sizeof(T);
         _bitviewer::length(bs) -= sizeof(T);
     }
@@ -158,7 +160,7 @@ template <one_of<__uint128_t, __int128_t> T>
 struct deserialize_t<bitstream, T> {
     void operator()(bitstream& bs, T& val) const noexcept {
         auto& data = _bitviewer::data(bs);
-        val        = *reinterpret_cast<T*>(data);
+        std::memcpy(&val, data, sizeof(T));
         data += sizeof(T);
         _bitviewer::length(bs) -= sizeof(T);
     }
@@ -168,8 +170,9 @@ struct deserialize_t<bitstream, T> {
 template <std::floating_point T>
 struct serialize_t<bitstream, T> {
     void operator()(bitstream& bs, T val) const noexcept {
-        *reinterpret_cast<T*>(_bitviewer::data(bs)) = val;
-        _bitviewer::data(bs) += sizeof(T);
+        auto& data = _bitviewer::data(bs);
+        std::memcpy(data, &val, sizeof(T));
+        data += sizeof(T);
         _bitviewer::length(bs) -= sizeof(T);
     }
 };
@@ -178,7 +181,7 @@ template <std::floating_point T>
 struct deserialize_t<bitstream, T> {
     void operator()(bitstream& bs, T& val) const noexcept {
         auto& data = _bitviewer::data(bs);
-        val        = *reinterpret_cast<T*>(data);
+        std::memcpy(&val, data, sizeof(T));
         data += sizeof(T);
         _bitviewer::length(bs) -= sizeof(T);
     }
@@ -291,16 +294,18 @@ template <std::ranges::contiguous_range Contiguous>
 requires(!std::ranges::sized_range<Contiguous>)
 struct serialize_t<bitstream, Contiguous> {
     void operator()(bitstream& bs, const Contiguous& range) const noexcept {
-        auto& data  = _bitviewer::data(bs);
-        auto* count = reinterpret_cast<std::size_t*>(data);
+        auto& data          = _bitviewer::data(bs);
+        std::byte* count_at = data;
         data += sizeof(std::size_t);
         _bitviewer::length(bs) -= sizeof(std::size_t);
-        *count = 0;
 
-        std::ranges::for_each(range, [&bs, count](const auto& val) {
+        std::size_t count = 0;
+        std::ranges::for_each(range, [&bs, &count](const auto& val) {
             serialize(bs, val);
-            ++(*count);
+            ++count;
         });
+
+        std::memcpy(count_at, &count, sizeof(count));
     }
 };
 
