@@ -26,7 +26,8 @@ namespace neutron {
  * @tparam Capacity The maximum number of characters kept.
  */
 ATOM_EXPORT template <typename CharT, std::size_t Capacity>
-requires(Capacity != 0 && Capacity <= std::numeric_limits<std::uint16_t>::max())
+requires(
+    Capacity != 0 && Capacity <= (std::numeric_limits<std::uint16_t>::max)())
 class basic_inplace_string {
 public:
     using value_type = CharT;
@@ -49,8 +50,8 @@ public:
         truncated_ = str.size() > Capacity;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr std::basic_string_view<CharT>
-        view() const noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr std::basic_string_view<CharT> view() const noexcept {
         return { data_, size_ };
     }
 
@@ -58,9 +59,13 @@ public:
         return data_;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr size_type size() const noexcept { return size_; }
+    ATOM_ATTRS(ATOM_NODISCARD) constexpr size_type size() const noexcept {
+        return size_;
+    }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr bool empty() const noexcept { return size_ == 0; }
+    ATOM_ATTRS(ATOM_NODISCARD) constexpr bool empty() const noexcept {
+        return size_ == 0;
+    }
 
     ATOM_ATTRS(ATOM_NODISCARD) static constexpr size_type capacity() noexcept {
         return Capacity;
@@ -71,8 +76,8 @@ public:
         return truncated_;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr bool
-        operator==(const basic_inplace_string& that) const noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr bool operator==(const basic_inplace_string& that) const noexcept {
         return view() == that.view();
     }
 

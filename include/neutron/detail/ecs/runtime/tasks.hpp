@@ -285,38 +285,45 @@ struct task_plan<_add_systems_t<Stage, Specs...>> {
     static constexpr auto roots             = _roots.first;
     static constexpr std::size_t root_count = _roots.second;
 
+    /// @brief The first successor of `[begin, end)` that is not individual,
+    /// or `npos`.
+    static consteval auto _first_inline(
+        const std::uint16_t* begin, const std::uint16_t* end) noexcept
+        -> std::uint16_t {
+        for (; begin != end; ++begin) {
+            if (!individual[*begin]) {
+                return *begin;
+            }
+        }
+        return npos;
+    }
+
     // When a node finishes, the first ready non-individual successor runs
     // inline and the others are dispatched. A non-individual system that is
     // the first non-individual successor of each of its predecessors (or the
     // first non-individual root) is therefore never dispatched, and needs no
     // slot for a scheduled operation.
-    static constexpr auto _slots = [] {
-        auto first_inline = [](const std::uint16_t* begin,
-                               const std::uint16_t* end) -> std::uint16_t {
-            for (; begin != end; ++begin) {
-                if (!individual[*begin]) {
-                    return *begin;
-                }
-            }
-            return npos;
-        };
+    static consteval auto _compute_slots() noexcept {
         std::array<bool, count> always_inline{};
         for (std::size_t task = 0; task < count; ++task) {
             always_inline[task] = !individual[task];
         }
         if (root_count != 0) {
             const auto inline_root =
-                first_inline(roots.data(), roots.data() + root_count);
+                _first_inline(roots.data(), roots.data() + root_count);
+            // Not `&=`: MSVC fails to evaluate it on `bool` in constant
+            // expressions.
             for (std::size_t k = 0; k < root_count; ++k) {
-                always_inline[roots[k]] &= roots[k] == inline_root;
+                always_inline[roots[k]] =
+                    always_inline[roots[k]] && roots[k] == inline_root;
             }
         }
         for (std::size_t task = 0; task < count; ++task) {
             const auto* begin = succs.data() + succ_offsets[task];
             const auto* end   = succs.data() + succ_offsets[task + 1];
-            const auto first  = first_inline(begin, end);
+            const auto first  = _first_inline(begin, end);
             for (const auto* it = begin; it != end; ++it) {
-                always_inline[*it] &= *it == first;
+                always_inline[*it] = always_inline[*it] && *it == first;
             }
         }
         std::array<std::uint16_t, count> slot_of{};
@@ -326,7 +333,8 @@ struct task_plan<_add_systems_t<Stage, Specs...>> {
                 always_inline[task] ? npos : static_cast<std::uint16_t>(size++);
         }
         return std::pair{ slot_of, size };
-    }();
+    }
+    static constexpr auto _slots = _compute_slots();
     /// @brief Dispatch slot of each system, or `npos` if it always runs
     /// inline.
     static constexpr auto slot_of           = _slots.first;

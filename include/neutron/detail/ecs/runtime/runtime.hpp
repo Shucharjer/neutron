@@ -483,7 +483,8 @@ private:
                 std::ranges::any_of(intervals, [](duration interval) {
                     return interval.count() == 0.0;
                 });
-            return unthrottled ? duration::zero() : std::ranges::min(intervals);
+            return unthrottled ? duration::zero()
+                               : (std::ranges::min)(intervals);
         }(std::make_index_sequence<std::tuple_size_v<Env>>());
     }
 

@@ -116,7 +116,8 @@ struct sherwood_v8_block {
         return reinterpret_cast<sherwood_v8_block*>(&empty_bytes);
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr int first_empty_index() const noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr int first_empty_index() const noexcept {
         for (int i = 0; i < BlockSize; ++i) {
             if (control_bytes[i] == sherwood_v8_constants<>::magic_for_empty) {
                 return i;
@@ -410,23 +411,23 @@ public:
     }
     const_iterator cbegin() const { return begin(); }
     iterator end() {
-        return { entries - 1, std::numeric_limits<std::size_t>::max() };
+        return { entries - 1, (std::numeric_limits<std::size_t>::max)() };
     }
     const_iterator end() const {
-        return { entries - 1, std::numeric_limits<std::size_t>::max() };
+        return { entries - 1, (std::numeric_limits<std::size_t>::max)() };
     }
     const_iterator cend() const { return end(); }
 
     iterator find(const FindKey& key) noexcept {
         std::size_t index               = hash_object(key);
         std::size_t num_slots_minus_one = this->num_slots_minus_one;
-        BlockPointer entries       = this->entries;
+        BlockPointer entries            = this->entries;
         index      = hash_policy.index_for_hash(index, num_slots_minus_one);
         bool first = true;
         for (;;) {
             std::size_t block_index = index / BlockSize;
-            int index_in_block = index % BlockSize;
-            BlockPointer block = entries + block_index;
+            int index_in_block      = index % BlockSize;
+            BlockPointer block      = entries + block_index;
             std::int8_t metadata    = block->control_bytes[index_in_block];
             if (first) {
                 if ((metadata & Constants::bits_for_direct_hit) !=
@@ -472,13 +473,13 @@ public:
     std::pair<iterator, bool> emplace(Key&& key, Args&&... args) {
         std::size_t index               = hash_object(key);
         std::size_t num_slots_minus_one = this->num_slots_minus_one;
-        BlockPointer entries       = this->entries;
+        BlockPointer entries            = this->entries;
         index      = hash_policy.index_for_hash(index, num_slots_minus_one);
         bool first = true;
         for (;;) {
             std::size_t block_index = index / BlockSize;
-            int index_in_block = index % BlockSize;
-            BlockPointer block = entries + block_index;
+            int index_in_block      = index % BlockSize;
+            BlockPointer block      = entries + block_index;
             std::int8_t metadata    = block->control_bytes[index_in_block];
             if (first) {
                 if ((metadata & Constants::bits_for_direct_hit) !=
@@ -533,10 +534,10 @@ public:
     }
 
     void rehash(std::size_t num_items) {
-        num_items = std::max(
-            num_items,
-            static_cast<std::size_t>(std::ceil(
-                num_elements / static_cast<double>(_max_load_factor))));
+        num_items =
+            (std::max)(num_items, static_cast<std::size_t>(std::ceil(
+                                      num_elements /
+                                      static_cast<double>(_max_load_factor))));
         if (num_items == 0) {
             reset_to_empty_state();
             return;
@@ -732,10 +733,10 @@ public:
     bool empty() const { return num_elements == 0; }
 
 private:
-    BlockPointer entries       = BlockType::empty_block();
+    BlockPointer entries            = BlockType::empty_block();
     std::size_t num_slots_minus_one = 0;
     typename HashPolicySelector<ArgumentHash>::type hash_policy;
-    float _max_load_factor = 0.9375f;
+    float _max_load_factor   = 0.9375f;
     std::size_t num_elements = 0;
 
     std::size_t num_buckets_for_reserve(std::size_t num_elements) const {
@@ -743,9 +744,8 @@ private:
             std::ceil(num_elements / static_cast<double>(_max_load_factor)));
     }
     void rehash_for_other_container(const sherwood_v8_table& other) {
-        rehash(
-            std::min(
-                num_buckets_for_reserve(other.size()), other.bucket_count()));
+        rehash((std::min)(num_buckets_for_reserve(other.size()),
+                          other.bucket_count()));
     }
     bool is_full() const {
         if (!num_slots_minus_one)
@@ -923,7 +923,7 @@ private:
         return { 0, {} };
     }
 
-    void grow() { rehash(std::max(std::size_t(10), 2 * bucket_count())); }
+    void grow() { rehash((std::max)(std::size_t(10), 2 * bucket_count())); }
 
     std::size_t calculate_memory_requirement(std::size_t num_blocks) {
         std::size_t memory_required = sizeof(BlockType) * num_blocks;

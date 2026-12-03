@@ -174,34 +174,39 @@ constexpr bool _accesses_conflict =
     std::same_as<typename Lhs::type, typename Rhs::type> &&
     (Lhs::write || Rhs::write) && !concurrent_safe<typename Lhs::type>;
 
+template <typename Access, typename Accesses>
+constexpr bool _conflicts_with_any = false;
+
+template <typename Access, typename... Accesses>
+constexpr bool _conflicts_with_any<Access, type_list<Accesses...>> =
+    (false || ... || _accesses_conflict<Access, Accesses>);
+
+// MSVC looks up a constexpr local of the enclosing function used in a
+// lambda at the point of instantiation, where a function of the user with
+// the same name (e.g. `count`) hides it: lambdas below only use template
+// parameters and their own locals.
+
+template <bool GlobalsOnly, typename RhsAccesses, typename... LhsAccesses>
+consteval std::size_t
+    _first_conflicting_access_of(type_list<LhsAccesses...>) noexcept {
+    constexpr std::array<bool, sizeof...(LhsAccesses)> found{ (
+        (!GlobalsOnly || LhsAccesses::domain == access_domain::global) &&
+        _conflicts_with_any<LhsAccesses, RhsAccesses>)... };
+    for (std::size_t index = 0; index < found.size(); ++index) {
+        if (found[index]) {
+            return index;
+        }
+    }
+    return no_conflict;
+}
+
 /// @brief The first access of `Lhs` that conflicts with one of `Rhs`, or
 /// `no_conflict`; with `GlobalsOnly`, only globals are considered.
 template <system_spec Lhs, system_spec Rhs, bool GlobalsOnly>
 consteval std::size_t _first_conflicting_access() noexcept {
-    using lhs_t = typename system_access<Lhs>::accesses;
-    using rhs_t = typename system_access<Rhs>::accesses;
-    return []<std::size_t... A>(std::index_sequence<A...>) {
-        std::size_t result = no_conflict;
-        auto check =
-            [&]<std::size_t I>(std::integral_constant<std::size_t, I>) {
-                using access = type_list_element_t<I, lhs_t>;
-                if constexpr (
-                    !GlobalsOnly || access::domain == access_domain::global) {
-                    constexpr bool found =
-                        []<std::size_t... B>(std::index_sequence<B...>) {
-                            return (
-                                false || ... ||
-                                _accesses_conflict<
-                                    access, type_list_element_t<B, rhs_t>>);
-                        }(std::make_index_sequence<type_list_size_v<rhs_t>>());
-                    if (found && result == no_conflict) {
-                        result = I;
-                    }
-                }
-            };
-        (check(std::integral_constant<std::size_t, A>{}), ...);
-        return result;
-    }(std::make_index_sequence<type_list_size_v<lhs_t>>());
+    return _first_conflicting_access_of<
+        GlobalsOnly, typename system_access<Rhs>::accesses>(
+        typename system_access<Lhs>::accesses{});
 }
 
 struct conflict {
@@ -220,40 +225,33 @@ struct conflict {
  */
 template <stage Stage, system_spec... Specs>
 consteval conflict find_stage_conflict() noexcept {
-    using graph          = system_graph<_add_systems_t<Stage, Specs...>>;
-    constexpr auto count = sizeof...(Specs);
+    using graph                 = system_graph<_add_systems_t<Stage, Specs...>>;
+    constexpr std::size_t count = sizeof...(Specs);
     constexpr std::array<bool, count> exclusive{
         system_access<Specs>::exclusive...
     };
-    conflict result{};
-    [&]<std::size_t... I>(std::index_sequence<I...>) {
-        auto row =
-            [&]<std::size_t Lhs>(std::integral_constant<std::size_t, Lhs>) {
-                [&]<std::size_t... J>(std::index_sequence<J...>) {
-                    auto cell = [&]<std::size_t Rhs>(
-                                    std::integral_constant<std::size_t, Rhs>) {
-                        if (result.found() || Rhs <= Lhs ||
-                            graph::ordered(Lhs, Rhs)) {
-                            return;
-                        }
-                        if (exclusive[Lhs] || exclusive[Rhs]) {
-                            result = conflict{ Lhs, Rhs, no_conflict };
-                            return;
-                        }
-                        constexpr auto access = _first_conflicting_access<
-                            value_list_element_v<Lhs, value_list<Specs...>>,
-                            value_list_element_v<Rhs, value_list<Specs...>>,
-                            false>();
-                        if (access != no_conflict) {
-                            result = conflict{ Lhs, Rhs, access };
-                        }
-                    };
-                    (cell(std::integral_constant<std::size_t, J>{}), ...);
-                }(std::make_index_sequence<count>());
-            };
-        (row(std::integral_constant<std::size_t, I>{}), ...);
-    }(std::make_index_sequence<count>());
-    return result;
+    // The first conflicting access of each pair `lhs * count + rhs`.
+    constexpr auto accesses = []<std::size_t... P>(std::index_sequence<P...>) {
+        return std::array<std::size_t, sizeof...(P)>{ _first_conflicting_access<
+            value_list_element_v<P / sizeof...(Specs), value_list<Specs...>>,
+            value_list_element_v<P % sizeof...(Specs), value_list<Specs...>>,
+            false>()... };
+    }(std::make_index_sequence<count * count>());
+    for (std::size_t lhs = 0; lhs < count; ++lhs) {
+        for (std::size_t rhs = lhs + 1; rhs < count; ++rhs) {
+            if (graph::ordered(lhs, rhs)) {
+                continue;
+            }
+            if (exclusive[lhs] || exclusive[rhs]) {
+                return conflict{ lhs, rhs, no_conflict };
+            }
+            if (const auto access = accesses[(lhs * count) + rhs];
+                access != no_conflict) {
+                return conflict{ lhs, rhs, access };
+            }
+        }
+    }
+    return conflict{};
 }
 
 template <typename>
@@ -396,6 +394,12 @@ consteval bool _check_stage_pair() noexcept {
         decltype(get_systems<R>(Rhs{}))>::template report<Report>();
 }
 
+/// @brief The high-frequency stages are `events` to `render`.
+inline constexpr std::size_t _first_hifreq_stage =
+    static_cast<std::size_t>(stage::events);
+inline constexpr std::size_t _hifreq_stage_count =
+    static_cast<std::size_t>(stage::render) + 1 - _first_hifreq_stage;
+
 template <
     overlap Overlap, template <auto, auto, typename> typename Report,
     typename Lhs, typename Rhs>
@@ -409,17 +413,17 @@ consteval bool _check_world_pair() noexcept {
                     static_cast<stage>(S)>());
         }(std::make_index_sequence<_stage_count>());
     } else {
-        // The high-frequency stages are `events` to `render`.
-        constexpr auto first = static_cast<std::size_t>(stage::events);
-        constexpr auto count =
-            static_cast<std::size_t>(stage::render) + 1 - first;
         return []<std::size_t... P>(std::index_sequence<P...>) {
             return (
                 true && ... &&
                 _check_stage_pair<
-                    Report, Lhs, Rhs, static_cast<stage>(first + P / count),
-                    static_cast<stage>(first + P % count)>());
-        }(std::make_index_sequence<count * count>());
+                    Report, Lhs, Rhs,
+                    static_cast<stage>(
+                        _first_hifreq_stage + (P / _hifreq_stage_count)),
+                    static_cast<stage>(
+                        _first_hifreq_stage + (P % _hifreq_stage_count))>());
+        }(std::make_index_sequence<
+                   _hifreq_stage_count * _hifreq_stage_count>());
     }
 }
 
@@ -441,14 +445,14 @@ template <
     overlap Overlap, template <auto, auto, typename> typename Report, auto Envs,
     typename... Descriptors>
 consteval bool _check_worlds(type_list<Descriptors...>) noexcept {
-    using descs                  = type_list<Descriptors...>;
-    constexpr std::size_t worlds = sizeof...(Descriptors);
     return []<std::size_t... P>(std::index_sequence<P...>) {
         return (
             true && ... &&
             _check_world_pair_at<
-                Overlap, Report, Envs, descs, P / worlds, P % worlds>());
-    }(std::make_index_sequence<worlds * worlds>());
+                Overlap, Report, Envs, type_list<Descriptors...>,
+                P / sizeof...(Descriptors), P % sizeof...(Descriptors)>());
+    }(std::make_index_sequence<
+               sizeof...(Descriptors) * sizeof...(Descriptors)>());
 }
 
 /// @brief Checks every stage of every pair of worlds of a group.
@@ -470,6 +474,19 @@ template <typename Env, std::size_t... Ws>
 auto _descriptors_of(std::index_sequence<Ws...>)
     -> type_list<typename std::tuple_element_t<Ws, Env>::descriptor_type...>;
 
+/// @brief The run_env of each world of `Envs`, in order.
+template <typename... Envs>
+consteval auto _env_of_worlds() noexcept {
+    std::array<std::size_t, (std::size_t{ 0 } + ... + std::tuple_size_v<Envs>)>
+        result{};
+    std::size_t world = 0;
+    std::size_t env   = 0;
+    ((std::fill_n(result.begin() + world, std::tuple_size_v<Envs>, env),
+      world += std::tuple_size_v<Envs>, ++env),
+     ...);
+    return result;
+}
+
 /**
  * @brief Checks the pairs of worlds of different run_envs, which `Overlap`
  * stages may run at the same time.
@@ -480,18 +497,9 @@ consteval bool check_env_conflicts() noexcept {
         type_list<>,
         decltype(_descriptors_of<Envs>(
             std::make_index_sequence<std::tuple_size_v<Envs>>()))...>;
-    constexpr auto envs = [] {
-        std::array<std::size_t, type_list_size_v<descs>> result{};
-        std::size_t world = 0;
-        std::size_t env   = 0;
-        ((std::fill_n(result.begin() + world, std::tuple_size_v<Envs>, env),
-          world += std::tuple_size_v<Envs>, ++env),
-         ...);
-        return result;
-    }();
     return _check_worlds<
         Overlap, systems_of_worlds_in_different_run_envs_access_the_same_global,
-        envs>(descs{});
+        _env_of_worlds<Envs...>()>(descs{});
 }
 
 /// @brief Checks the run_envs of a runtime: each frame loop runs on its own,

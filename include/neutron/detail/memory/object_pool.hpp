@@ -227,7 +227,7 @@ private:
 /// Block alignment of a pool: at least `Align`, and enough to hold a pointer.
 template <std::size_t Size, std::size_t Align>
 inline constexpr std::size_t _pool_block_align =
-    std::max(Align, alignof(freeable_bytes<Size>));
+    (std::max)(Align, alignof(freeable_bytes<Size>));
 
 /*
  * This implementation could save 8 bytes because of the tprama with larger
@@ -280,7 +280,7 @@ ATOM_EXPORT template <std::size_t Size, std::size_t Align = alignof(void*)>
 requires _single_bit<Align>
 class runtime_pool {
     static constexpr std::size_t block_align = _pool_block_align<Size, Align>;
-    using proxy_type                    = _pool_proxy<Size, void, block_align>;
+    using proxy_type = _pool_proxy<Size, void, block_align>;
 
 public:
     using block_type = typename proxy_type::block_type;

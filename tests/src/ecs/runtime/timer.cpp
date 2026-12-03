@@ -97,7 +97,7 @@ void test_a_stop_request_ends_a_sleep() {
     sleep_log records;
     execution::inplace_stop_source source;
     auto op = execution::connect(
-        timer.sleep_until(timer_clock::time_point::max(), source.get_token()),
+        timer.sleep_until((timer_clock::time_point::max)(), source.get_token()),
         log_receiver{ &records, 0 });
     execution::start(op);
     require(records.completed == 0);
@@ -114,7 +114,7 @@ void test_a_sleep_that_is_already_stopped_completes_inline() {
     execution::inplace_stop_source source;
     source.request_stop();
     auto op = execution::connect(
-        timer.sleep_until(timer_clock::time_point::max(), source.get_token()),
+        timer.sleep_until((timer_clock::time_point::max)(), source.get_token()),
         log_receiver{ &records, 0 });
 
     execution::start(op);
@@ -131,7 +131,7 @@ void test_stopping_one_sleep_leaves_the_others() {
     auto kept      = execution::connect(
         timer.sleep_until(now + 1ms, {}), log_receiver{ &records, 0 });
     auto stopped = execution::connect(
-        timer.sleep_until(timer_clock::time_point::max(), source.get_token()),
+        timer.sleep_until((timer_clock::time_point::max)(), source.get_token()),
         log_receiver{ &records, 1 });
     execution::start(stopped);
     execution::start(kept);

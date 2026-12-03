@@ -8,9 +8,9 @@
 #endif
 #include "neutron/detail/concepts/allocator.hpp"
 #include "neutron/detail/iterator/iter_wrapper.hpp"
-#include "neutron/detail/utility/macros.hpp"
 #include "neutron/detail/memory/using_allocator.hpp"
 #include "neutron/detail/utility/completion_guard.hpp"
+#include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
 
@@ -80,8 +80,8 @@ public:
         _release_storage();
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto get_allocator() const noexcept
-        -> allocator_type {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto get_allocator() const noexcept -> allocator_type {
         return alloc_;
     }
 
@@ -96,7 +96,8 @@ public:
      * @return A const reference to the pointer pointing to the beginning of the
      * buffer.
      */
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto data() noexcept -> pointer const& {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto data() noexcept -> pointer const& {
         return data_;
     }
 
@@ -106,8 +107,8 @@ public:
      * @return A const reference to the pointer pointing to the beginning of the
      * buffer.
      */
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto data() const noexcept
-        -> const_pointer const& {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto data() const noexcept -> const_pointer const& {
         return data_;
     }
 
@@ -115,7 +116,8 @@ public:
         return iterator{ data_ };
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto begin() const noexcept -> const_iterator {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto begin() const noexcept -> const_iterator {
         return const_iterator{ data_ };
     }
 
@@ -123,15 +125,18 @@ public:
         return iterator{ data_ + size_ };
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto end() const noexcept -> const_iterator {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto end() const noexcept -> const_iterator {
         return const_iterator{ data_ + size_ };
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto size() const noexcept -> size_type {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto size() const noexcept -> size_type {
         return size_;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto capacity() const noexcept -> size_type {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto capacity() const noexcept -> size_type {
         return capacity_;
     }
 
@@ -189,12 +194,13 @@ public:
         allocator_traits::destroy(alloc_, data_ + size_);
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto operator[](size_type index) noexcept
-        -> reference {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto operator[](size_type index) noexcept -> reference {
         return data_[index];
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto operator[](size_type index) const noexcept
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto operator[](size_type index) const noexcept
         -> const_reference {
         return data_[index];
     }
@@ -203,7 +209,8 @@ public:
         return data_[size_ - 1];
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto back() const noexcept -> const_reference {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto back() const noexcept -> const_reference {
         return data_[size_ - 1];
     }
 
@@ -216,14 +223,15 @@ private:
         capacity_ = 0;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) static constexpr auto
-        _growth_capacity(size_type min_capacity) noexcept -> size_type {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    static constexpr auto _growth_capacity(size_type min_capacity) noexcept
+        -> size_type {
         if (min_capacity <= 1) [[unlikely]] {
             return 1;
         }
 
         const size_type doubled = min_capacity << 1;
-        return std::max(doubled, min_capacity);
+        return (std::max)(doubled, min_capacity);
     }
 
     constexpr auto _destroy_n(pointer ptr, size_type count) noexcept -> void {

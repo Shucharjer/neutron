@@ -119,7 +119,9 @@ public:
         lhs.swap(rhs);
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) bool is_open() const noexcept { return file_.is_open(); }
+    ATOM_ATTRS(ATOM_NODISCARD) bool is_open() const noexcept {
+        return file_.is_open();
+    }
 
     /**
      * @brief Open a file, following `std::basic_filebuf::open`.
@@ -335,7 +337,8 @@ protected:
     }
 
 private:
-    ATOM_ATTRS(ATOM_NODISCARD) static constexpr bool _has(
+    ATOM_ATTRS(ATOM_NODISCARD)
+    static constexpr bool _has(
         std::ios_base::openmode mode, std::ios_base::openmode flag) noexcept {
         return (mode & flag) != std::ios_base::openmode{};
     }
@@ -475,7 +478,8 @@ private:
         return true;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) _offset _window_base(_offset pos) const noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    _offset _window_base(_offset pos) const noexcept {
         return pos - (pos % window_length_);
     }
 
@@ -486,8 +490,9 @@ private:
         if (view_ == nullptr || base_ != base) {
             const _offset rest = (file_.size() / sizeof(char_type)) - base;
             if (!_map(
-                    base, static_cast<size_type>(std::min(
-                              static_cast<_offset>(window_length_), rest)))) {
+                    base, static_cast<size_type>(
+                              (std::min)(static_cast<_offset>(window_length_),
+                                         rest)))) {
                 return false;
             }
         }

@@ -222,9 +222,8 @@ public:
         }
         if (that._uses_buffer()) {
             std::destroy_n(data_, size_);
-            if constexpr (
-                std::allocator_traits<allocator_type>::
-                    propagate_on_container_move_assignment::value) {
+            if constexpr (std::allocator_traits<allocator_type>::
+                              propagate_on_container_move_assignment::value) {
                 if (!_uses_buffer()) {
                     alloc_.deallocate(data_, capacity_);
                     alloc_ = std::move(that).alloc_;
@@ -240,9 +239,8 @@ public:
                 alloc_.deallocate(data_, capacity_);
                 _reset_data_ptr();
             }
-            if constexpr (
-                std::allocator_traits<allocator_type>::
-                    propagate_on_container_move_assignment::value) {
+            if constexpr (std::allocator_traits<allocator_type>::
+                              propagate_on_container_move_assignment::value) {
                 alloc_ = std::move(that).alloc_;
             }
             data_ = that.data_;
@@ -429,7 +427,7 @@ public:
             std::destroy_n(data_, size_);
             alloc_.deallocate(data_, capacity_);
             data_     = ptr;
-            capacity_ = std::max(size_, Count);
+            capacity_ = (std::max)(size_, Count);
         }
     }
 

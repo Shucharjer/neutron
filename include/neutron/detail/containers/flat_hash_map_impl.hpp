@@ -546,10 +546,10 @@ public:
     }
 
     void rehash(std::size_t num_buckets) {
-        num_buckets = std::max(
-            num_buckets,
-            static_cast<std::size_t>(std::ceil(
-                num_elements / static_cast<double>(_max_load_factor))));
+        num_buckets = (std::max)(num_buckets,
+                                 static_cast<std::size_t>(std::ceil(
+                                     num_elements /
+                                     static_cast<double>(_max_load_factor))));
         if (num_buckets == 0) {
             reset_to_empty_state();
             return;
@@ -571,8 +571,8 @@ public:
         --num_slots_minus_one;
         hash_policy.commit(new_prime_index);
         std::int8_t old_max_lookups = max_lookups;
-        max_lookups            = new_max_lookups;
-        num_elements           = 0;
+        max_lookups                 = new_max_lookups;
+        num_elements                = 0;
         for (EntryPointer it  = new_buckets,
                           end = it + static_cast<std::ptrdiff_t>(
                                          num_buckets + old_max_lookups);
@@ -620,9 +620,10 @@ public:
         }
         if (end_it == this->end())
             return this->end();
-        std::ptrdiff_t num_to_move = std::min(
-            static_cast<std::ptrdiff_t>(end_it.current->distance_from_desired),
-            end_it.current - begin_it.current);
+        std::ptrdiff_t num_to_move =
+            (std::min)(static_cast<std::ptrdiff_t>(
+                           end_it.current->distance_from_desired),
+                       end_it.current - begin_it.current);
         EntryPointer to_return = end_it.current - num_to_move;
         for (EntryPointer it = end_it.current; !it->is_at_desired_position();) {
             EntryPointer target = it - num_to_move;
@@ -630,9 +631,9 @@ public:
                 it->distance_from_desired - num_to_move, std::move(it->value));
             it->destroy_value();
             ++it;
-            num_to_move = std::min(
-                static_cast<std::ptrdiff_t>(it->distance_from_desired),
-                num_to_move);
+            num_to_move = (std::min)(static_cast<std::ptrdiff_t>(
+                                         it->distance_from_desired),
+                                     num_to_move);
         }
         return { to_return };
     }
@@ -702,27 +703,26 @@ public:
     bool empty() const { return num_elements == 0; }
 
 private:
-    EntryPointer entries       = Entry::empty_default_table();
+    EntryPointer entries            = Entry::empty_default_table();
     std::size_t num_slots_minus_one = 0;
     typename HashPolicySelector<ArgumentHash>::type hash_policy;
     std::int8_t max_lookups  = detailv3::min_lookups - 1;
-    float _max_load_factor = 0.5f;
+    float _max_load_factor   = 0.5f;
     std::size_t num_elements = 0;
 
     static std::int8_t compute_max_lookups(std::size_t num_buckets) {
         std::int8_t desired = detailv3::log2(num_buckets);
-        return std::max(detailv3::min_lookups, desired);
+        return (std::max)(detailv3::min_lookups, desired);
     }
 
     std::size_t num_buckets_for_reserve(std::size_t num_elements) const {
         return static_cast<std::size_t>(std::ceil(
             num_elements /
-            std::min(0.5, static_cast<double>(_max_load_factor))));
+            (std::min)(0.5, static_cast<double>(_max_load_factor))));
     }
     void rehash_for_other_container(const sherwood_v3_table& other) {
-        rehash(
-            std::min(
-                num_buckets_for_reserve(other.size()), other.bucket_count()));
+        rehash((std::min)(num_buckets_for_reserve(other.size()),
+                          other.bucket_count()));
     }
 
     void swap_pointers(sherwood_v3_table& other) {
@@ -782,7 +782,7 @@ private:
         }
     }
 
-    void grow() { rehash(std::max(std::size_t(4), 2 * bucket_count())); }
+    void grow() { rehash((std::max)(std::size_t(4), 2 * bucket_count())); }
 
     void deallocate_data(
         EntryPointer begin, std::size_t num_slots_minus_one,
@@ -1179,7 +1179,7 @@ ATOM_EXPORT struct fibonacci_hash_policy {
     }
 
     constexpr std::int8_t next_size_over(std::size_t& size) const noexcept {
-        size = std::max(std::size_t(2), detailv3::next_power_of_two(size));
+        size = (std::max)(std::size_t(2), detailv3::next_power_of_two(size));
         return 64 - detailv3::log2(size);
     }
     constexpr void commit(std::int8_t shift) noexcept { this->shift = shift; }
