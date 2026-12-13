@@ -60,6 +60,19 @@ void test_a_passed_deadline_completes_inline() {
     require(records.threads[0] == std::this_thread::get_id());
 }
 
+void test_dispatch_defers_a_passed_deadline() {
+    timer_context timer;
+    sleep_log records;
+    auto op = execution::connect(
+        timer.dispatch_at(timer_clock::now() - 1s, {}),
+        log_receiver{ &records, 0 });
+
+    execution::start(op);
+    records.wait_for(1);
+
+    require(records.threads[0] != std::this_thread::get_id());
+}
+
 void test_a_sleep_completes_on_the_timer_thread_after_its_deadline() {
     timer_context timer;
     sleep_log records;
@@ -146,6 +159,7 @@ void test_stopping_one_sleep_leaves_the_others() {
 
 extern "C++" int main() {
     test_a_passed_deadline_completes_inline();
+    test_dispatch_defers_a_passed_deadline();
     test_a_sleep_completes_on_the_timer_thread_after_its_deadline();
     test_sleeps_complete_in_deadline_order();
     test_a_stop_request_ends_a_sleep();

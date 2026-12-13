@@ -41,7 +41,7 @@ private:
         bool cancelled = false;
     };
 
-    template <typename Receiver>
+    template <typename Receiver, bool Defer>
     class _operation : _op_base {
         struct _on_stop {
             _operation* op;
@@ -64,7 +64,7 @@ private:
             // The callback only flags the operation, so it may run inline
             // here; the timer thread or this function then completes it.
             callback_.emplace(token_, _on_stop{ this });
-            if (!timer_->_push(this)) {
+            if (!timer_->_push(this, Defer)) {
                 _complete(this);
             }
         }
@@ -82,6 +82,7 @@ private:
         std::optional<execution::inplace_stop_callback<_on_stop>> callback_;
     };
 
+    template <bool Defer>
     class _sender {
     public:
         using sender_concept = execution::sender_tag;
@@ -106,8 +107,8 @@ private:
 
         template <execution::receiver Receiver>
         auto connect(Receiver receiver) && {
-            return _operation<Receiver>{ timer_, deadline_, token_,
-                                         std::move(receiver) };
+            return _operation<Receiver, Defer>{ timer_, deadline_, token_,
+                                                std::move(receiver) };
         }
 
     private:
@@ -137,18 +138,24 @@ public:
     ATOM_ATTRS(ATOM_NODISCARD)
     auto sleep_until(
         time_point deadline, execution::inplace_stop_token token) noexcept
-        -> _sender {
-        return _sender{ this, deadline, token };
+        -> _sender<false> {
+        return _sender<false>{ this, deadline, token };
+    }
+
+    ATOM_ATTRS(ATOM_NODISCARD)
+    auto dispatch_at(
+        time_point deadline, execution::inplace_stop_token token) noexcept
+        -> _sender<true> {
+        return _sender<true>{ this, deadline, token };
     }
 
 private:
     // Returns false if the operation must complete right away.
-    bool _push(_op_base* op) noexcept {
-        const auto now = clock::now();
-        bool earliest  = false;
+    bool _push(_op_base* op, bool defer) noexcept {
+        bool earliest = false;
         {
             std::scoped_lock guard{ mutex_ };
-            if (op->cancelled || op->deadline <= now) {
+            if (op->cancelled || (!defer && op->deadline <= clock::now())) {
                 return false;
             }
             auto** link = &pending_;

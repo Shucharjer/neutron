@@ -293,7 +293,7 @@ class runtime {
         (false || ... || get_enabled_events(Worlds));
     // The timer serves the poll loop and the tick rates of the worlds.
     static constexpr bool _needs_timer =
-        !_has_events_env ||
+        !_has_events_env || _env_count > 1 ||
         (false || ... || (get_forward_tick_rate(Worlds) != 0.0));
     static constexpr auto _poll_interval = std::chrono::milliseconds{ 1 };
 
@@ -542,13 +542,17 @@ private:
                 break;
             }
 
-            if constexpr (traits::throttled) {
+            constexpr bool redispatch =
+                _env_count > 1 && !traits::events && !traits::render;
+            if constexpr (redispatch || traits::throttled) {
                 const auto interval = _frame_interval(env);
-                if (interval.count() != 0.0) {
-                    co_await timer_->sleep_until(
-                        time + std::chrono::duration_cast<_clock_t::duration>(
-                                   interval),
-                        token);
+                const auto deadline =
+                    time + std::chrono::duration_cast<_clock_t::duration>(
+                               interval);
+                if constexpr (redispatch) {
+                    co_await timer_->dispatch_at(deadline, token);
+                } else if (interval.count() != 0.0) {
+                    co_await timer_->sleep_until(deadline, token);
                 }
             }
         }
