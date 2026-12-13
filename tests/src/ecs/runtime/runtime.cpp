@@ -359,16 +359,21 @@ constexpr auto stopping_world = world_desc |
                                 add_systems<prestartup, &count_prestartup> |
                                 add_systems<update, &stop_at_once>;
 
-void test_run_returns_at_once_if_stopped_before() {
+template <typename Runtime>
+concept externally_stoppable = requires(Runtime& rt) { rt.request_stop(); };
+
+void test_payload_can_decline_the_first_frame() {
     thread_pool pool(1);
     payload hooks;
-    auto rt         = make_runtime<stopping_world>(pool, &hooks);
+    auto rt = make_runtime<stopping_world | enable_events>(pool, &hooks);
+    static_assert(!externally_stoppable<decltype(rt)>);
     prestartup_runs = 0;
-    rt.request_stop();
+    run_done        = true;
 
     require(rt.run() == 0);
 
-    require(prestartup_runs == 0);
+    require(prestartup_runs == 1);
+    require(hooks.polls == 0);
 }
 
 void test_run_may_only_be_called_once() {
@@ -504,7 +509,7 @@ extern "C++" int main() {
     test_worlds_of_a_group_run_every_frame_together();
     test_a_failure_stops_every_loop_and_is_rethrown();
     test_many_frames_on_an_inline_scheduler();
-    test_run_returns_at_once_if_stopped_before();
+    test_payload_can_decline_the_first_frame();
     test_run_may_only_be_called_once();
     test_a_frame_hops_onto_the_scheduler_once();
     return neutron_test::result();

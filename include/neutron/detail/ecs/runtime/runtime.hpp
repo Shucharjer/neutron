@@ -265,10 +265,9 @@ consteval bool _features_are_unique() noexcept {
  * never touches it. Without an events world, `is_running()` is polled
  * every millisecond instead.
  *
- * Stopping: `payload.is_running()` returning false, a system using
- * `stop_request`, `request_stop()`, or a system throwing. Each frame loop
- * then finishes its frame and runs `last` and `shutdown`. `run()` rethrows
- * the first exception, after every loop has ended.
+ * Only `payload.is_running()` returning false ends normal execution.
+ * A failure also stops all frame loops. Each loop runs `last` and `shutdown`
+ * before `run()` rethrows the first exception, if any.
  */
 ATOM_EXPORT template <
     scheduler_provider Sp, run_payload Payload, typename Alloc, auto... Worlds>
@@ -327,15 +326,9 @@ public:
     runtime(const runtime&)            = delete;
     runtime& operator=(const runtime&) = delete;
 
-    /// @brief Asks every frame loop to stop; thread-safe. Before `run()`,
-    /// `run()` then returns right away.
-    void request_stop() noexcept { stop_.request_stop(); }
-
     /**
-     * @brief Runs the worlds until a stop is requested and every frame loop
-     * has run `shutdown`; returns right away, running nothing, if a stop was
-     * requested before. Must be called on the thread the payload hooks
-     * belong to, and only once: a runtime that has stopped stays stopped.
+     * @brief Runs the worlds through `shutdown`. Must be called only once,
+     * on the thread the payload hooks belong to.
      *
      * @throws std::logic_error if `run()` was called before.
      */
@@ -344,9 +337,6 @@ public:
             throw std::logic_error("runtime::run() may only be called once");
         }
         ran_ = true;
-        if (stop_.stop_requested()) {
-            return 0;
-        }
 
         const std::size_t parallelism = [&] {
             if constexpr (
