@@ -86,23 +86,24 @@ struct task_plan<_add_systems_t<Stage, Specs...>> {
     /// @brief Fixed buffers and systems whose buffer count is resolved at run
     /// time.
     static constexpr auto command_buffer_requirements = [] {
-        std::pair<std::size_t, std::size_t> result{};
-        auto add = [&]<typename Traits>() {
-            if constexpr (Traits::use_command_list) {
-                if constexpr (Traits::parallelism == 0) {
-                    ++result.second;
-                } else {
-                    if (Traits::parallelism >
-                        (std::numeric_limits<std::size_t>::max)() -
-                            result.first) {
-                        throw std::length_error(
-                            "command buffer count overflow");
-                    }
-                    result.first += Traits::parallelism;
-                }
-            }
+        constexpr std::array<std::size_t, count> parallelism{
+            system_traits<decltype(Specs)>::parallelism...
         };
-        (add.template operator()<system_traits<decltype(Specs)>>(), ...);
+        std::pair<std::size_t, std::size_t> result{};
+        for (std::size_t task = 0; task < count; ++task) {
+            if (command_list_index[task] == npos) {
+                continue;
+            }
+            if (parallelism[task] == 0) {
+                ++result.second;
+            } else if (
+                parallelism[task] >
+                (std::numeric_limits<std::size_t>::max)() - result.first) {
+                throw std::length_error("command buffer count overflow");
+            } else {
+                result.first += parallelism[task];
+            }
+        }
         return result;
     }();
 

@@ -8,6 +8,7 @@
     #include <stdexcept>
     #include <string_view>
     #include <thread>
+    #include <utility>
     #include <vector>
     #include <neutron/detail/ecs/runtime/runtime.hpp>
     #include <neutron/ecs.hpp>
@@ -119,7 +120,7 @@ void test_runtime_resolves_command_buffers() {
 
     uncounted_provider fallback;
     allocations.initial = 0;
-    run_done = false;
+    run_done            = false;
     auto fallback_runtime =
         make_runtime<dynamic>(fallback, &hooks, alloc{ &allocations });
     require(fallback_runtime.run() == 0);
@@ -443,7 +444,59 @@ void test_a_frame_hops_onto_the_scheduler_once() {
     require(provider.count == 1 + counted_frames);
 }
 
+namespace {
+struct joining_scheduler {
+    using scheduler_concept = execution::scheduler_tag;
+    using sender_concept    = execution::sender_tag;
+    using completion_signatures =
+        execution::completion_signatures<execution::set_value_t()>;
+
+    template <typename Self, typename... Env>
+    static consteval auto get_completion_signatures() noexcept
+        -> completion_signatures {
+        return {};
+    }
+
+    auto schedule() const noexcept { return *this; }
+    auto get_env() const noexcept { return *this; }
+    auto query(execution::get_completion_scheduler_t<execution::set_value_t>)
+        const noexcept {
+        return *this;
+    }
+    static constexpr auto
+        query(execution::get_forward_progress_guarantee_t) noexcept {
+        return execution::forward_progress_guarantee::parallel;
+    }
+    bool operator==(const joining_scheduler&) const noexcept = default;
+
+    template <typename Receiver>
+    struct operation {
+        using operation_state_concept = execution::operation_state_tag;
+        Receiver receiver;
+
+        void start() & noexcept {
+            std::thread([this] {
+                execution::set_value(std::move(receiver));
+            }).join();
+        }
+    };
+
+    template <typename Receiver>
+    auto connect(Receiver receiver) const {
+        return operation<Receiver>{ std::move(receiver) };
+    }
+};
+
+internal::_frame_loop check_worker_completion() {
+    const auto caller = std::this_thread::get_id();
+    co_await internal::_frame_hop{ joining_scheduler{},
+                                   execution::inline_scheduler{} };
+    require(std::this_thread::get_id() != caller);
+}
+} // namespace
+
 extern "C++" int main() {
+    require(this_thread::sync_wait(check_worker_completion()));
     test_runtime_resolves_command_buffers();
     test_a_world_runs_its_stages_in_order_until_stopped();
     test_hooks_run_on_the_main_thread_around_frames();

@@ -6,6 +6,7 @@
     #include <atomic>
     #include <chrono>
     #include <concepts>
+    #include <coroutine>
     #include <cstddef>
     #include <exception>
     #include <memory>
@@ -75,41 +76,34 @@ using _frame_loop = execution::task<void, _frame_loop_context>;
 /**
  * @brief Completes on `Scheduler`, or on `Fallback` if the scheduler
  * completed inline; an error or a stop of either completes with
- * `set_error(std::exception_ptr)`.
+ * an exception pointer.
  *
- * A frame loop awaits it once per frame. Awaiting a sender that completes
- * inline resumes the coroutine on the same stack, so a loop over an inline
- * scheduler would grow the stack every frame; going through the fallback (a
- * run loop) bounds it.
+ * Resume directly on the completing thread, even if `start` has not yet
+ * returned. A generic sender awaiter may resume on the caller instead.
+ * Only completion on the same stack needs the fallback to bound recursion.
  */
 template <typename Scheduler, typename Fallback>
 class _frame_hop {
-    template <typename Receiver>
-    class _operation {
-        enum : int {
-            starting,
-            inline_done,
-            started
-        };
+    class _awaiter {
+        inline static thread_local _awaiter* starting_ = nullptr;
 
         // Completes the frame loop, unless the hop (`OfFallback` false)
         // completed inline.
         template <bool OfFallback>
         struct _receiver {
             using receiver_concept = execution::receiver_tag;
-            _operation* op;
+            _awaiter* op;
 
             auto get_env() const noexcept { return execution::env<>{}; }
 
             void set_value() && noexcept {
                 if constexpr (!OfFallback) {
-                    int expected = starting;
-                    if (op->state_.compare_exchange_strong(
-                            expected, inline_done, std::memory_order_acq_rel)) {
+                    if (starting_ == op) {
+                        starting_ = nullptr;
                         return;
                     }
                 }
-                execution::set_value(std::move(op->receiver_));
+                op->continuation_.resume();
             }
 
             template <typename Error>
@@ -117,21 +111,18 @@ class _frame_hop {
                 if constexpr (std::same_as<
                                   std::remove_cvref_t<Error>,
                                   std::exception_ptr>) {
-                    execution::set_error(
-                        std::move(op->receiver_), std::forward<Error>(error));
+                    op->error_ = std::forward<Error>(error);
                 } else {
-                    execution::set_error(
-                        std::move(op->receiver_),
-                        std::make_exception_ptr(std::forward<Error>(error)));
+                    op->error_ =
+                        std::make_exception_ptr(std::forward<Error>(error));
                 }
+                op->continuation_.resume();
             }
 
             void set_stopped() && noexcept {
-                execution::set_error(
-                    std::move(op->receiver_),
-                    std::make_exception_ptr(
-                        std::runtime_error(
-                            "a frame loop was cancelled by its scheduler")));
+                std::move(*this).set_error(
+                    std::runtime_error(
+                        "a frame loop was cancelled by its scheduler"));
             }
         };
 
@@ -143,30 +134,29 @@ class _frame_hop {
             std::declval<_receiver<true>>()));
 
     public:
-        using operation_state_concept = execution::operation_state_tag;
-
-        _operation(Scheduler scheduler, Fallback fallback, Receiver receiver)
-            : receiver_(std::move(receiver)),
-              hop_(
+        _awaiter(Scheduler scheduler, Fallback fallback)
+            : hop_(
                   execution::connect(
                       execution::schedule(scheduler),
                       _receiver<false>{ this })),
               fallback_(std::move(fallback)) {}
 
-        _operation(const _operation&)            = delete;
-        _operation& operator=(const _operation&) = delete;
+        _awaiter(const _awaiter&)            = delete;
+        _awaiter& operator=(const _awaiter&) = delete;
 
-        ~_operation() {
+        ~_awaiter() {
             if (fallback_live_) {
                 fallback_op_.value.~_fallback_op_t();
             }
         }
 
-        void start() & noexcept {
+        static constexpr bool await_ready() noexcept { return false; }
+
+        void await_suspend(std::coroutine_handle<> continuation) noexcept {
+            continuation_  = continuation;
+            auto* previous = std::exchange(starting_, this);
             execution::start(hop_);
-            int expected = starting;
-            if (state_.compare_exchange_strong(
-                    expected, started, std::memory_order_acq_rel)) {
+            if (std::exchange(starting_, previous) != nullptr) {
                 return;
             }
             ::new (static_cast<void*>(std::addressof(fallback_op_.value)))
@@ -178,9 +168,11 @@ class _frame_hop {
             execution::start(fallback_op_.value);
         }
 
+        std::exception_ptr await_resume() noexcept { return std::move(error_); }
+
     private:
-        Receiver receiver_;
-        std::atomic<int> state_{ starting };
+        std::coroutine_handle<> continuation_;
+        std::exception_ptr error_;
         _hop_op_t hop_;
         Fallback fallback_;
         bool fallback_live_ = false;
@@ -189,27 +181,13 @@ class _frame_hop {
 
 public:
     using sender_concept = execution::sender_tag;
-    using _signatures    = execution::completion_signatures<
-           execution::set_value_t(), execution::set_error_t(std::exception_ptr)>;
 
     _frame_hop(Scheduler scheduler, Fallback fallback) noexcept
         : scheduler_(std::move(scheduler)), fallback_(std::move(fallback)) {}
 
-    template <typename Env>
-    auto get_completion_signatures(Env&&) const noexcept -> _signatures {
-        return {};
-    }
-
-    template <typename Self, typename... Env>
-    static consteval auto get_completion_signatures() noexcept -> _signatures {
-        return {};
-    }
-
-    template <execution::receiver Receiver>
-    auto connect(Receiver receiver) && {
-        return _operation<Receiver>{ std::move(scheduler_),
-                                     std::move(fallback_),
-                                     std::move(receiver) };
+    template <typename Promise>
+    auto as_awaitable(Promise&) && {
+        return _awaiter{ std::move(scheduler_), std::move(fallback_) };
     }
 
 private:
@@ -459,11 +437,6 @@ private:
             execution::schedule(main) | execution::then(std::move(fn)), failed);
     }
 
-    /// @brief Moves onto the scheduler; a failure is recorded.
-    auto _hop(_scheduler_t scheduler, _main_t main, bool& failed) {
-        return _recorded(internal::_frame_hop{ scheduler, main }, failed);
-    }
-
     /// @brief Runs a stage of every world of `env`; an exception is recorded.
     template <stage Stage, typename Env, typename Scheduler>
     auto _stage(
@@ -532,8 +505,8 @@ private:
                     continue;
                 }
             }
-            co_await _hop(scheduler, main, failed);
-            if (failed) {
+            if (auto error = co_await internal::_frame_hop{ scheduler, main }) {
+                _record(std::move(error));
                 break;
             }
 
