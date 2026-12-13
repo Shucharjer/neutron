@@ -13,6 +13,7 @@
     #include <neutron/ecs.hpp>
     #include <neutron/execution.hpp>
 #endif
+#include "command_allocator.hpp"
 #include "require.hpp"
 #include "thread_pool.hpp"
 
@@ -27,6 +28,11 @@ using enum stage;
 
 static_assert(scheduler_provider<thread_pool>);
 static_assert(parallelism_scheduler_provider<thread_pool>);
+
+// A system cannot stop the runtime, only the payload decides: the tests ask
+// it through this flag.
+std::atomic<bool> run_done = false;
+void end_run() { run_done = true; }
 
 /// Records the hooks; stops after `frames` render frames.
 struct payload {
@@ -49,7 +55,7 @@ struct payload {
 
     bool is_running() {
         check_thread();
-        return frames == 0 || ends < frames;
+        return !run_done.load() && (frames == 0 || ends < frames);
     }
 
     void render_begin() {
@@ -63,17 +69,76 @@ struct payload {
     }
 };
 
+namespace {
+struct counted_provider {
+    std::size_t parallelism;
+    mutable int queries = 0;
+    auto get_scheduler() { return execution::inline_scheduler{}; }
+    std::size_t available_parallelism() const noexcept {
+        ++queries;
+        return parallelism;
+    }
+};
+
+using counted_allocator = neutron_test::command_allocator<std::byte>;
+void record_and_stop(basic_command_list<counted_allocator>) { end_run(); }
+
+struct uncounted_provider {
+    auto get_scheduler() { return execution::inline_scheduler{}; }
+};
+
+void test_runtime_resolves_command_buffers() {
+    constexpr auto dynamic =
+        world_desc |
+        add_systems<startup, { &record_and_stop, invoke_parallel<> }>;
+    constexpr auto fixed =
+        world_desc |
+        add_systems<startup, { &record_and_stop, invoke_parallel<4> }>;
+    using alloc = neutron_test::command_allocator<std::byte>;
+    for (std::size_t parallelism : { std::size_t{ 0 }, std::size_t{ 3 } }) {
+        counted_provider provider{ parallelism };
+        neutron_test::command_allocation_state allocations;
+        payload hooks;
+        run_done = false;
+        auto rt =
+            make_runtime<dynamic>(provider, &hooks, alloc{ &allocations });
+        require(rt.run() == 0);
+        require(provider.queries == 1);
+        require(allocations.initial == (parallelism == 0 ? 1 : parallelism));
+        require(allocations.outstanding == 0);
+    }
+    counted_provider provider{ 3 };
+    neutron_test::command_allocation_state allocations;
+    payload hooks;
+    run_done = false;
+    auto rt  = make_runtime<fixed>(provider, &hooks, alloc{ &allocations });
+    require(rt.run() == 0);
+    require(provider.queries == 0);
+    require(allocations.initial == 4);
+    require(allocations.outstanding == 0);
+
+    uncounted_provider fallback;
+    allocations.initial = 0;
+    run_done = false;
+    auto fallback_runtime =
+        make_runtime<dynamic>(fallback, &hooks, alloc{ &allocations });
+    require(fallback_runtime.run() == 0);
+    require(allocations.initial == 1);
+    require(allocations.outstanding == 0);
+}
+} // namespace
+
 // --- one world, stopped by a system ---
 
 std::vector<int> lifecycle;
 void on_prestartup() { lifecycle.push_back(0); }
 void on_startup() { lifecycle.push_back(1); }
 void on_first() { lifecycle.push_back(2); }
-void on_update(stop_request stop, local<int> frames) {
+void on_update(local<int> frames) {
     auto& [count] = frames;
     lifecycle.push_back(3);
     if (++count == 100) {
-        stop.request_stop();
+        end_run();
     }
 }
 void on_postupdate() { lifecycle.push_back(4); }
@@ -82,18 +147,19 @@ void on_shutdown() { lifecycle.push_back(6); }
 
 void test_a_world_runs_its_stages_in_order_until_stopped() {
     constexpr auto desc =
-        world_desc | add_systems<prestartup, &on_prestartup> |
+        world_desc | enable_events | add_systems<prestartup, &on_prestartup> |
         add_systems<startup, &on_startup> | add_systems<first, &on_first> |
         add_systems<update, &on_update> |
         add_systems<postupdate, &on_postupdate> | add_systems<last, &on_last> |
         add_systems<stage::shutdown, &on_shutdown>;
     thread_pool pool(2);
     payload hooks;
-    auto rt = make_runtime<desc>(pool, &hooks);
+    auto rt  = make_runtime<desc>(pool, &hooks);
+    run_done = false;
 
     require(rt.run() == 0);
 
-    // The frame that requested the stop still finishes.
+    // The frame that ended the run still finishes.
     std::vector<int> expected{ 0, 1, 2 };
     for (int frame = 0; frame < 100; ++frame) {
         expected.push_back(3);
@@ -125,6 +191,7 @@ void test_hooks_run_on_the_main_thread_around_frames() {
     thread_pool pool(2);
     payload hooks;
     hooks.frames = 50;
+    run_done     = false;
     main_thread  = std::this_thread::get_id();
     auto rt      = make_runtime<desc>(pool, &hooks);
 
@@ -152,13 +219,13 @@ void fast_frame() {
 }
 // Holds its frame loop until the other one is `frames_ahead` frames ahead: if
 // the loops were synchronized, the test would never end (and time out).
-void slow_frame(stop_request stop) {
+void slow_frame() {
     ++slow_frames;
     for (int seen = fast_frames.load(); seen < frames_ahead;
          seen     = fast_frames.load()) {
         fast_frames.wait(seen);
     }
-    stop.request_stop();
+    end_run();
 }
 
 void test_run_envs_advance_independently() {
@@ -168,11 +235,13 @@ void test_run_envs_advance_independently() {
         world_desc | add_systems<update, &slow_frame> | execute<individual>;
     thread_pool pool(2);
     payload hooks;
-    auto rt = make_runtime<fast, slow>(pool, &hooks);
+    auto rt  = make_runtime<fast, slow>(pool, &hooks);
+    run_done = false;
 
     rt.run();
 
-    require(slow_frames == 1);
+    // The payload is polled every millisecond: more frames may run.
+    require(slow_frames >= 1);
     require(fast_frames >= frames_ahead);
 }
 
@@ -182,10 +251,10 @@ void count_a(global<std::atomic<int>&> frames) {
     auto& [count] = frames;
     ++count;
 }
-void count_b(global<std::atomic<int>&> frames, stop_request stop) {
+void count_b(global<std::atomic<int>&> frames) {
     auto& [count] = frames;
     if (++count >= 200) {
-        stop.request_stop();
+        end_run();
     }
 }
 std::atomic<int> a_stages = 0;
@@ -201,7 +270,8 @@ void test_worlds_of_a_group_run_every_frame_together() {
                        add_systems<postupdate, &stage_b>;
     thread_pool pool(4);
     payload hooks;
-    auto rt = make_runtime<a, b>(pool, &hooks);
+    auto rt  = make_runtime<a, b>(pool, &hooks);
+    run_done = false;
 
     rt.run();
 
@@ -260,18 +330,20 @@ struct inline_provider {
     }
 };
 
-void inline_frame(stop_request stop, local<int> frames) {
+void inline_frame(local<int> frames) {
     auto& [count] = frames;
     if (++count == 200000) {
-        stop.request_stop();
+        end_run();
     }
 }
 
 void test_many_frames_on_an_inline_scheduler() {
-    constexpr auto desc = world_desc | add_systems<update, &inline_frame>;
+    constexpr auto desc =
+        world_desc | enable_events | add_systems<update, &inline_frame>;
     inline_provider provider;
     payload hooks;
-    auto rt = make_runtime<desc>(provider, &hooks);
+    auto rt  = make_runtime<desc>(provider, &hooks);
+    run_done = false;
 
     require(rt.run() == 0);
 }
@@ -280,7 +352,7 @@ void test_many_frames_on_an_inline_scheduler() {
 
 int prestartup_runs = 0;
 void count_prestartup() { ++prestartup_runs; }
-void stop_at_once(stop_request stop) { stop.request_stop(); }
+void stop_at_once() { end_run(); }
 
 constexpr auto stopping_world = world_desc |
                                 add_systems<prestartup, &count_prestartup> |
@@ -303,6 +375,7 @@ void test_run_may_only_be_called_once() {
     payload hooks;
     auto rt         = make_runtime<stopping_world>(pool, &hooks);
     prestartup_runs = 0;
+    run_done        = false;
     require(rt.run() == 0);
     bool rejected = false;
 
@@ -345,21 +418,23 @@ struct counting_provider {
 constexpr int counted_frames = 10;
 void chain_a() {}
 void chain_b() {}
-void chain_c(stop_request stop, local<int> frames) {
+void chain_c(local<int> frames) {
     auto& [count] = frames;
     if (++count == counted_frames) {
-        stop.request_stop();
+        end_run();
     }
 }
 
 void test_a_frame_hops_onto_the_scheduler_once() {
-    constexpr auto desc = world_desc | add_systems<startup, &chain_a> |
+    constexpr auto desc = world_desc | enable_events |
+                          add_systems<startup, &chain_a> |
                           add_systems<
                               update, &chain_a, { &chain_b, after<&chain_a> },
                               { &chain_c, after<&chain_b> }>;
     counting_provider provider;
     payload hooks;
-    auto rt = make_runtime<desc>(provider, &hooks);
+    auto rt  = make_runtime<desc>(provider, &hooks);
+    run_done = false;
 
     require(rt.run() == 0);
 
@@ -369,6 +444,7 @@ void test_a_frame_hops_onto_the_scheduler_once() {
 }
 
 extern "C++" int main() {
+    test_runtime_resolves_command_buffers();
     test_a_world_runs_its_stages_in_order_until_stopped();
     test_hooks_run_on_the_main_thread_around_frames();
     test_run_envs_advance_independently();

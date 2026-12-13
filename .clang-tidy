@@ -18,7 +18,8 @@ Checks: >
   -portability-avoid-pragma-once,
   readability-*,
   -readability-identifier-length,
-  -readability-named-parameter
+  -readability-named-parameter,
+  -readability-trailing-comma
 
 HeaderFilterRegex: '.*'
 FormatStyle: file

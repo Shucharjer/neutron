@@ -1,5 +1,6 @@
 // IWYU pragma: private, include <neutron/ecs.hpp>
 #pragma once
+#include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #ifndef ATOM_BUILDING_MODULE
     #include <memory>
     #include <mutex>
@@ -45,6 +46,13 @@ template <typename... Args>
 struct _is_global<global<Args...>> : std::true_type {};
 
 } // namespace internal
+
+template <typename... Methods>
+struct param_spec<global<Methods...>> :
+    param_spec_base<
+        false,
+        data_access<access_domain::global, request_accessibility<Methods>>...> {
+};
 
 } // namespace neutron
 

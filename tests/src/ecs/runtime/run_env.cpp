@@ -95,7 +95,7 @@ void test_systems_run_in_dependency_order() {
                          { &root_task, before<&middle_task, &middle_task> },
                          { &middle_task, after<&root_task> }>;
     constexpr auto graph =
-        graph_builder<decltype(get_systems<update>(desc))>::make();
+        graph_builder<decltype(get_systems<update>(desc))>::build();
     // graph[i] lists the predecessors of system i; the repeated root ->
     // middle constraint yields a single edge.
     static_assert(graph[0].size() == 1);
@@ -213,7 +213,7 @@ int startup_parameters(
     return parameter_result;
 }
 
-static_assert(_task_spec_matches<
+static_assert(system_spec_matches<
               &startup_parameters,
               static_cast<int (*)(local<int>, res<test_resource&>)>(
                   &startup_parameters)>());
@@ -227,7 +227,7 @@ void test_startup_systems_share_locals_and_resources_with_world() {
     constexpr auto desc = world_desc |
                           add_systems<startup, &startup_parameters> |
                           add_systems<stage::shutdown, &read_resource>;
-    auto world     = make_world<desc>();
+    run_envs_for<alloc_t, desc> world;
     auto scheduler = execution::inline_scheduler{};
 
     this_thread::sync_wait(world.run<startup>(scheduler, {}));
@@ -296,7 +296,7 @@ void test_dynamic_tick_rates_can_be_changed_at_runtime() {
         add_systems<
             update, { &count_execution, dynamic_tick_rate, individual }>;
     run_envs_for<alloc_t, desc> envs;
-    auto& world = std::get<0>(envs).get<0>();
+    auto& world = std::get<0>(envs).params<0>();
     world.set_tick_rate(10);
     world.set_system_tick_rate<update, &count_execution>(2);
     require(world.get_tick_rate() == 10);

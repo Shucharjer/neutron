@@ -19,7 +19,7 @@ namespace {
 void test_world_without_systems_is_constructible() {
     constexpr auto desc = world_desc | add_systems<update>;
 
-    auto world = make_world<desc>();
+    basic_world<std::remove_cvref_t<decltype(desc)>> world;
 }
 
 } // namespace

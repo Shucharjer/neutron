@@ -1,6 +1,5 @@
 // IWYU pragma: private, include <neutron/ecs.hpp>
 #pragma once
-#include "neutron/detail/concepts/nonempty.hpp"
 #include "neutron/detail/ecs/fwd.hpp"
 
 #ifndef ATOM_BUILDING_MODULE
@@ -11,6 +10,7 @@
     #include <tuple>
     #include <type_traits>
 #endif
+#include "neutron/detail/concepts/nonempty.hpp"
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/core/querior.hpp"
 #include "neutron/detail/metafn/cat.hpp"
@@ -36,12 +36,14 @@ public:
     using _base_type::_base_type;
 
     template <typename Cache>
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto get_first() & noexcept -> Cache& {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto get_first() & noexcept -> Cache& {
         return neutron::get_first<Cache>(static_cast<_base_type&>(*this));
     }
 
     template <typename Cache>
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto get_first() const& noexcept -> const Cache& {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto get_first() const& noexcept -> const Cache& {
         return neutron::get_first<Cache>(static_cast<const _base_type&>(*this));
     }
 };
@@ -425,6 +427,7 @@ private:
 
 ATOM_EXPORT template <typename... Filters>
 class query {
+    using _traits = internal::query_traits<Filters...>;
     template <typename Alloc>
     using _manual_querior_t =
         _basic_querior::basic_querior<Alloc, false, Filters...>;
@@ -441,21 +444,16 @@ public:
     using filters_type = type_list<Filters...>;
     using storage_filters_type =
         type_list<typename _query::_storage_filter<Filters>::type...>;
-    using component_list = type_list_recurse_expose_t<
-        bundle,
-        type_list_expose_t<with, type_list_filter_t<_is_with, filters_type>>,
-        same_cvref>;
-    using nempty_comp_list =
-        type_list_filter_t<_concepts::nonempty, component_list>;
+    using component_list      = typename _traits::component_list;
+    using nempty_comp_list    = typename _traits::nempty_comp_list;
     using manual_querior_type = _manual_querior_t<std::allocator<std::byte>>;
     using cached_querior_type = _cached_querior_t<std::allocator<std::byte>>;
-    using fetchable_filters   = typename _cached_querior_t<
-          std::allocator<std::byte>>::fetchable_filters;
-    using rnempty_comp_list =
-        type_list_convert_t<std::remove_cvref, nempty_comp_list>;
-    using slice_t = type_list_rebind_t<slice, rnempty_comp_list>;
-    using view_t  = type_list_rebind_t<view, nempty_comp_list>;
-    using eview_t = type_list_rebind_t<eview, nempty_comp_list>;
+    using fetchable_filters =
+        _cached_querior_t<std::allocator<std::byte>>::fetchable_filters;
+    using rnempty_comp_list = typename _traits::rnempty_comp_list;
+    using slice_t           = typename _traits::slice_t;
+    using view_t            = type_list_rebind_t<view, nempty_comp_list>;
+    using eview_t           = type_list_rebind_t<eview, nempty_comp_list>;
 
     template <typename Alloc, bool Construct, typename... QueriorFilters>
     requires(
@@ -468,7 +466,8 @@ public:
 
     query() noexcept = default;
 
-    ATOM_ATTRS(ATOM_NODISCARD) auto get() const noexcept
+    ATOM_ATTRS(ATOM_NODISCARD)
+    auto get() const noexcept
     requires std::negation_v<is_empty_template<nempty_comp_list>>
     {
         if constexpr (type_list_size_v<fetchable_filters> == 0) {
@@ -526,6 +525,10 @@ struct param_spec<query<Filters...>> {
 
     using accessibilities =
         type_list_convert_t<requested_accessibility, may_with_comps>;
+    using accesses =
+        type_list_convert_t<internal::component_access, accessibilities>;
+    static constexpr bool exclusive    = false;
+    static constexpr bool command_list = false;
 };
 
 } // namespace neutron

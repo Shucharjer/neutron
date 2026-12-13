@@ -5,6 +5,9 @@
     #include <cstddef>
     #include <utility>
 #endif
+#include "neutron/detail/ecs/compile-time/descriptions/add_systems/add_systems.hpp"
+#include "neutron/detail/ecs/compile-time/descriptions/enable_features/enable_events.hpp"
+#include "neutron/detail/ecs/compile-time/descriptions/enable_features/enable_render.hpp"
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -80,17 +83,17 @@ ATOM_EXPORT inline constexpr struct get_execution_policy_t {
     }
 } get_execution_policy;
 
-template <typename Feature>
-struct _get_enabled_feature_t {
+ATOM_EXPORT template <typename Feature>
+struct get_enabled_feature_t {
     template <typename... Args>
     consteval bool operator()(world_descriptor_t<Args...>) const noexcept {
         return std::derived_from<world_descriptor_t<Args...>, Feature>;
     }
 };
 
-ATOM_EXPORT inline constexpr _get_enabled_feature_t<_enable_events_t>
+ATOM_EXPORT inline constexpr get_enabled_feature_t<enable_events_t>
     get_enabled_events;
-ATOM_EXPORT inline constexpr _get_enabled_feature_t<_enable_render_t>
+ATOM_EXPORT inline constexpr get_enabled_feature_t<enable_render_t>
     get_enabled_render;
 
 } // namespace queries

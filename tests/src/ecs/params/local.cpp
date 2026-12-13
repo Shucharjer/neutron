@@ -37,7 +37,7 @@ int deref(local<int> local) {
 
 void test_local_state_persists_across_constructions() {
     constexpr auto desc = world_desc | add_systems<update, deref>;
-    auto world          = make_world<desc>();
+    basic_world<std::remove_cvref_t<decltype(desc)>> world;
 
     deref(construct_from_world<update, deref, local<int>>(world));
     const int mismatch =

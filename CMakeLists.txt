@@ -116,8 +116,15 @@ set(NEUTRON_INC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include/neutron)
 function(export_as_inc folder)
   export_inc(${NEUTRON_INC_DIR}/detail/${folder} ${NEUTRON_INC_DIR}/${folder}.hpp hpp PUBLIC)
 endfunction()
+function(export_internal_inc folder)
+  export_inc(${NEUTRON_INC_DIR}/detail/${folder} ${NEUTRON_INC_DIR}/detail/${folder}.hpp hpp PUBLIC)
+endfunction()
 export_as_inc(algorithm)
 export_as_inc(concepts)
+export_internal_inc(ecs/compile-time/descriptions/add_systems)
+export_internal_inc(ecs/compile-time/descriptions/execute)
+export_internal_inc(ecs/compile-time/descriptions/enable_features)
+export_internal_inc(ecs/compile-time/descriptions)
 export_inc(${NEUTRON_INC_DIR}/detail/ecs/compile-time ${NEUTRON_INC_DIR}/detail/ecs/compile-time.hpp hpp)
 export_inc(${NEUTRON_INC_DIR}/detail/ecs/concepts ${NEUTRON_INC_DIR}/detail/ecs/concepts.hpp hpp)
 export_inc(${NEUTRON_INC_DIR}/detail/ecs/core ${NEUTRON_INC_DIR}/detail/ecs/core.hpp hpp)
@@ -284,12 +291,13 @@ if(BUILD_NEUTRON_TESTING)
     # module does not export, so they are implementation units of neutron.
     set(internal_tests
         constexpr.cpp
-        ecs/compile-time/desc_validator.cpp
+        ecs/compile-time/command_pool.cpp
+        ecs/compile-time/conflict.cpp
         ecs/compile-time/query_cache.cpp
         ecs/core/slice.cpp
         ecs/core/world_base.cpp
         ecs/params/construct/local.cpp
-        ecs/runtime/access.cpp
+        ecs/core/command_block_pool.cpp
         ecs/runtime/run_env.cpp
         ecs/runtime/runtime.cpp
         ecs/runtime/stage_sender.cpp
@@ -302,6 +310,7 @@ if(BUILD_NEUTRON_TESTING)
         fstream/ifmstream.cpp
         fstream/ofmstream.cpp
         iterator/iter_wrapper.cpp
+        lockfree/inplace_mpmc_queue.cpp
         lockfree/inplace_mpsc_queue.cpp
         lockfree/inplace_spsc_queue.cpp
         lockfree/intrusive_mpsc_queue.cpp

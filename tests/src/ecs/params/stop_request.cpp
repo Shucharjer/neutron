@@ -2,6 +2,8 @@
 import std;
 import neutron;
 #else
+    #include <cstddef>
+    #include <memory>
     #include <type_traits>
     #include <neutron/ecs.hpp>
     #include <neutron/execution.hpp>
@@ -9,6 +11,7 @@ import neutron;
 #include "require.hpp"
 
 using namespace neutron;
+using alloc_t = std::allocator<std::byte>;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -16,42 +19,121 @@ namespace {
 using enum stage;
 } // namespace
 
-// A system parameter built from the world.
 static_assert(std::is_nothrow_copy_constructible_v<stop_request>);
 
-bool requested_before = true;
-bool requested_after  = false;
-void ask_to_stop(stop_request stop) {
-    requested_before = stop.stop_requested();
-    stop.request_stop();
+int dependents_ran    = 0;
+int grandchildren_ran = 0;
+int unrelated_ran     = 0;
+int later_stage_ran   = 0;
+
+void ask_to_stop(stop_request stop) { stop.request_stop(); }
+void ask_the_first_time(stop_request stop, local<int> runs) {
+    auto& [count] = runs;
+    if (count++ == 0) {
+        stop.request_stop();
+    }
 }
-void look(stop_request stop) { requested_after = stop.stop_requested(); }
+void dependent() { ++dependents_ran; }
+void grandchild() { ++grandchildren_ran; }
+void unrelated() { ++unrelated_ran; }
+void next_stage() { ++later_stage_ran; }
+void look(stop_request stop) { static_cast<void>(stop.stop_requested()); }
 
-void test_a_world_on_its_own_keeps_the_request() {
+void reset_counters() {
+    dependents_ran    = 0;
+    grandchildren_ran = 0;
+    unrelated_ran     = 0;
+    later_stage_ran   = 0;
+}
+
+void test_a_request_cancels_the_systems_depending_on_it() {
+    constexpr auto desc =
+        world_desc | add_systems<
+                         update, &ask_to_stop,
+                         { &dependent, after<&ask_to_stop> }, &unrelated>;
+    run_envs_for<alloc_t, desc> envs;
+    reset_counters();
+
+    // Cancelling is not an error: the stage completes with a value.
+    require(
+        this_thread::sync_wait(
+            envs.run<update>(execution::inline_scheduler{}, {})));
+
+    require(dependents_ran == 0);
+}
+
+void test_systems_not_depending_on_it_still_run() {
+    constexpr auto desc =
+        world_desc | add_systems<
+                         update, &ask_to_stop,
+                         { &dependent, after<&ask_to_stop> }, &unrelated>;
+    run_envs_for<alloc_t, desc> envs;
+    reset_counters();
+
+    this_thread::sync_wait(envs.run<update>(execution::inline_scheduler{}, {}));
+
+    require(unrelated_ran == 1);
+}
+
+void test_the_cancellation_reaches_indirect_dependents() {
+    constexpr auto desc =
+        world_desc |
+        add_systems<
+            update, &ask_to_stop, { &dependent, after<&ask_to_stop> },
+            { &grandchild, after<&dependent> }>;
+    run_envs_for<alloc_t, desc> envs;
+    reset_counters();
+
+    this_thread::sync_wait(envs.run<update>(execution::inline_scheduler{}, {}));
+
+    require(grandchildren_ran == 0);
+}
+
+void test_later_stages_are_not_cancelled() {
     constexpr auto desc = world_desc | add_systems<update, &ask_to_stop> |
-                          add_systems<postupdate, &look>;
-    auto world     = make_world<desc>();
+                          add_systems<postupdate, &next_stage>;
+    run_envs_for<alloc_t, desc> envs;
     auto scheduler = execution::inline_scheduler{};
+    reset_counters();
 
-    this_thread::sync_wait(world.run<update>(scheduler, {}));
-    this_thread::sync_wait(world.run<postupdate>(scheduler, {}));
+    this_thread::sync_wait(envs.run<update>(scheduler, {}));
+    this_thread::sync_wait(envs.run<postupdate>(scheduler, {}));
 
-    require_false(requested_before);
-    require(requested_after);
+    require(later_stage_ran == 1);
+}
+
+void test_a_request_does_not_outlive_its_run() {
+    constexpr auto desc =
+        world_desc | add_systems<
+                         update, &ask_the_first_time,
+                         { &dependent, after<&ask_the_first_time> }>;
+    run_envs_for<alloc_t, desc> envs;
+    auto scheduler = execution::inline_scheduler{};
+    reset_counters();
+
+    this_thread::sync_wait(envs.run<update>(scheduler, {}));
+    require(dependents_ran == 0);
+
+    this_thread::sync_wait(envs.run<update>(scheduler, {}));
+    require(dependents_ran == 1);
 }
 
 void test_systems_may_share_it_unordered() {
-    // Thread-safe: not a conflict.
+    // It belongs to the system: not a conflict.
     constexpr auto desc = world_desc | add_systems<update, &ask_to_stop, &look>;
-    auto world          = make_world<desc>();
+    run_envs_for<alloc_t, desc> envs;
 
     require(
         this_thread::sync_wait(
-            world.run<update>(execution::inline_scheduler{}, {})));
+            envs.run<update>(execution::inline_scheduler{}, {})));
 }
 
 int main() {
-    test_a_world_on_its_own_keeps_the_request();
+    test_a_request_cancels_the_systems_depending_on_it();
+    test_systems_not_depending_on_it_still_run();
+    test_the_cancellation_reaches_indirect_dependents();
+    test_later_stages_are_not_cancelled();
+    test_a_request_does_not_outlive_its_run();
     test_systems_may_share_it_unordered();
     return neutron_test::result();
 }

@@ -131,12 +131,15 @@ constexpr auto game_world =
     neutron::add_systems<neutron::stage::update, &integrate>;
 
 int main() {
-    auto world = neutron::make_world<game_world>();
+    neutron::run_envs_for<std::allocator<std::byte>, game_world> envs;
+    auto& world = std::get<0>(envs).get<0>();
 
     world.spawn(Position{0.0f, 0.0f}, Velocity{1.0f, 0.5f});
     world.spawn(Position{10.0f, -3.0f});
 
-    neutron::call_update(world);
+    neutron::this_thread::sync_wait(
+        envs.run<neutron::stage::update>(
+            neutron::execution::inline_scheduler{}, {}));
 }
 ```
 
@@ -145,8 +148,8 @@ What this example demonstrates:
 - `component_concept` marks a type as an ECS component.
 - `basic_querior` can be constructed from a world and filtered with
   `with`, `without`, and `withany`.
-- `call_update(world)` drives the `pre_update`, `update`, and `post_update`
-  stages for a world.
+- `envs.run<stage::update>(scheduler, time)` runs the update stage through
+  a sender that `this_thread::sync_wait` waits on.
 
 ## Direct World Operations
 
@@ -171,16 +174,17 @@ For deferred structural edits, use `neutron::command_buffer<>`:
 
 ```cpp
 neutron::world_base<> world;
-neutron::command_buffer<> commands;
+neutron::command_block_pool<std::allocator<std::byte>> pool;
+neutron::command_buffer<> commands{&pool};
 
 auto future = commands.spawn(Position{1.0f, 2.0f});
 commands.add_components(future, Velocity{3.0f, 4.0f});
 commands.apply(world);
 ```
 
-If you do want a scheduled world, prefer `make_world<descriptor>()` over
-spelling `basic_world<decltype(descriptor)>` directly unless you specifically
-need the lower-level type.
+A `basic_world` only holds storage and cannot run on its own. To run systems,
+use `run_envs_for<allocator, descriptor...>`: it keeps the runtime state of each
+world (clocks, tick rates) next to it, see `env.params<I>()`.
 
 The direct API also includes `reserve`, `spawn_n`, `is_alive`, `kill`, and
 component add/remove operations for batch-oriented workflows.
@@ -206,8 +210,7 @@ Systems can request more than just component queries. Neutron also supports:
 For multi-world execution, the runtime helpers in
 [`<neutron/ecs.hpp>`](include/neutron/ecs.hpp) and
 [`<neutron/execution_resources.hpp>`](include/neutron/execution_resources.hpp)
-cover patterns such as `make_worlds`, `call_update(scheduler, command_buffers,
-worlds)`, and `make_world_schedule(...)`.
+cover patterns such as `run_envs_for` and `make_runtime`.
 
 The descriptor system derives metadata at compile time, which helps reduce
 runtime overhead.

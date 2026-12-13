@@ -3,9 +3,11 @@
 #include "neutron/detail/ecs/fwd.hpp"
 
 #ifndef ATOM_BUILDING_MODULE
-    #include <bit>
+    #include <array>
+    #include <atomic>
     #include <concepts>
     #include <cstddef>
+    #include <cstdint>
     #include <memory>
     #include <new>
     #include <type_traits>
@@ -13,6 +15,8 @@
 #endif
 #include "neutron/detail/concepts/allocator.hpp"
 #include "neutron/detail/ecs/core/world_base.hpp"
+#include "neutron/detail/lockfree/hardware_destructive_interference_size.hpp"
+#include "neutron/detail/utility/completion_guard.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 #ifdef __clang__
@@ -309,6 +313,125 @@ private:
 
 } // namespace _command
 
+ATOM_EXPORT inline constexpr std::size_t command_block_size =
+    4UL * 1024UL * 1024UL;
+
+/**
+ * @brief A bounded LIFO cache of command blocks, shared by command buffers.
+ *
+ * Allocation falls back to the allocator when the cache is empty. Blocks
+ * returned to a full cache are freed. The allocator must support concurrent
+ * allocation and deallocation; destruction requires exclusive access.
+ * Metadata operations are lock-free when uint64_t and pointer atomics are
+ * lock-free. Allocator calls do not have that guarantee.
+ */
+ATOM_EXPORT template <unfancy_allocator Alloc>
+class command_block_pool {
+    using _byte_allocator = rebind_alloc_t<Alloc, std::byte>;
+
+    /// @brief Stable metadata, separate from memory written by borrowers.
+    struct alignas(hdi_size) node {
+        std::byte* data{};
+        std::atomic<node*> next{ nullptr };
+    };
+
+    struct alignas(hdi_size) _head {
+        std::atomic<std::uint64_t> value{ 0 };
+    };
+
+    static constexpr std::uint64_t index_mask   = 1023;
+    static constexpr std::uint64_t version_step = index_mask + 1;
+
+public:
+    static constexpr std::size_t capacity = 512;
+
+    command_block_pool() : command_block_pool(Alloc{}) {}
+
+    explicit command_block_pool(const Alloc& alloc) : alloc_(alloc) {
+        for (std::size_t i = 0; i + 1 < capacity; ++i) {
+            nodes_.data()[i].next.store(
+                &nodes_.data()[i + 1], std::memory_order_relaxed);
+        }
+        empty_.value.store(1, std::memory_order_relaxed);
+    }
+
+    command_block_pool(const command_block_pool&)            = delete;
+    command_block_pool& operator=(const command_block_pool&) = delete;
+    command_block_pool(command_block_pool&&)                 = delete;
+    command_block_pool& operator=(command_block_pool&&)      = delete;
+
+    ~command_block_pool() {
+        while (auto* n = _pop(free_)) {
+            alloc_.deallocate(n->data, command_block_size);
+        }
+    }
+
+    ATOM_ATTRS(ATOM_NODISCARD) std::byte* acquire() {
+        if (auto* n = _pop(free_)) {
+            auto* block = n->data;
+            _push(empty_, n);
+            return block;
+        }
+        return alloc_.allocate(command_block_size);
+    }
+
+    void release(std::byte* block) noexcept {
+        if (auto* n = _pop(empty_)) {
+            n->data = block;
+            _push(free_, n);
+        } else {
+            alloc_.deallocate(block, command_block_size);
+        }
+    }
+
+private:
+    node* _decode(std::uint64_t value) noexcept {
+        const auto index = value & index_mask;
+        return index == 0 ? nullptr : &nodes_.data()[index - 1];
+    }
+
+    std::uint64_t _encode(node* n) noexcept {
+        return n == nullptr ? 0
+                            : static_cast<std::uint64_t>(n - nodes_.data()) + 1;
+    }
+
+    /**
+     * @brief Claims a node before reading its data.
+     *
+     * Nodes live until pool destruction. Atomic next permits stale readers
+     * during recycling; the 54-bit version prevents ABA until wraparound.
+     * An operation must not span 2^54 changes to the same head.
+     */
+    node* _pop(_head& head) noexcept {
+        auto old = head.value.load(std::memory_order_acquire);
+        while (auto* n = _decode(old)) {
+            auto* next = n->next.load(std::memory_order_relaxed);
+            const auto desired =
+                ((old + version_step) & ~index_mask) | _encode(next);
+            if (head.value.compare_exchange_weak(
+                    old, desired, std::memory_order_acquire,
+                    std::memory_order_acquire)) {
+                return n;
+            }
+        }
+        return nullptr;
+    }
+
+    void _push(_head& head, node* n) noexcept {
+        auto old = head.value.load(std::memory_order_relaxed);
+        do {
+            n->next.store(_decode(old), std::memory_order_relaxed);
+        } while (!head.value.compare_exchange_weak(
+            old, ((old + version_step) & ~index_mask) | _encode(n),
+            std::memory_order_release, std::memory_order_relaxed));
+    }
+
+    ATOM_NO_UNIQUE_ADDR _byte_allocator alloc_;
+    _head free_;
+    _head empty_;
+    std::array<node, capacity> nodes_{};
+};
+
 ATOM_EXPORT template <unfancy_allocator Alloc = std::allocator<std::byte>>
 class alignas(std::hardware_destructive_interference_size) command_buffer {
     template <typename Ty>
@@ -321,42 +444,42 @@ class alignas(std::hardware_destructive_interference_size) command_buffer {
 
     using _command_base = _command::_command_base<Alloc>;
 
-    static constexpr std::size_t block_size = 1024U << 4UL; // 16kB
-    static constexpr auto default_align     = static_cast<std::align_val_t>(16);
-
-    struct _ptr_deletor {
-        constexpr void operator()(std::byte* ptr) noexcept {
-            ::operator delete(ptr, default_align);
-        }
-    };
-
-    using _unique_ptr = std::unique_ptr<std::byte[], _ptr_deletor>; // NOLINT
+    static constexpr std::size_t inline_size = 1024;
 
 public:
     using allocator_type = Alloc;
 
+    /// @brief Borrows from a non-null pool that must outlive this buffer.
     template <typename Al = Alloc>
-    ATOM_CONSTEXPR_SINCE_CXX23 command_buffer(const Al& alloc = {})
-        : commands_(_allocator_t<_command_base*>{ alloc }),
-          buffers_(_allocator_t<_unique_ptr>{ alloc }) {
-        std::byte* ptr = nullptr;
-        try {
-            ptr = static_cast<std::byte*>(
-                ::operator new(block_size, default_align));
-            buffers_.emplace_back(ptr, _ptr_deletor{});
-        } catch (...) {
-            ::operator delete(ptr, default_align);
-            throw;
+    command_buffer(command_block_pool<Alloc>* pool, const Al& alloc = {})
+        : pool_(pool), commands_(_allocator_t<_command_base*>{ alloc }),
+          blocks_(_allocator_t<std::byte*>{ alloc }), byte_alloc_(alloc),
+          inline_(byte_alloc_.allocate(inline_size)) {}
+
+    // The recorded commands point into the storage of the buffer.
+    command_buffer(const command_buffer&)            = delete;
+    command_buffer& operator=(const command_buffer&) = delete;
+    command_buffer(command_buffer&&)                 = delete;
+    command_buffer& operator=(command_buffer&&)      = delete;
+
+    ~command_buffer() {
+        for (auto* command : commands_) {
+            _command_base::destroy(command);
         }
+        _release_blocks();
+        byte_alloc_.deallocate(inline_, inline_size);
     }
 
-    constexpr Alloc get_allocator() noexcept {
-        return commands_.get_allocator();
+    ATOM_ATTRS(ATOM_NODISCARD) constexpr Alloc get_allocator() const noexcept {
+        return Alloc{ commands_.get_allocator() };
     }
 
-    constexpr void reset() noexcept {
+    /// @brief Forgets the recorded commands and gives the borrowed blocks
+    /// back to the pool; the commands must have been destroyed.
+    void reset() noexcept {
         inframe_index_ = 0;
         commands_.clear();
+        _release_blocks();
         current_ = 0;
         offset_  = 0;
     }
@@ -367,7 +490,7 @@ public:
         auto* const ptr = _assure<command>();
         const auto fut  = future_entity_t{ inframe_index_++ };
         ::new (ptr) command{ fut };
-        commands_.emplace_back(ptr);
+        _append(ptr);
         return fut;
     }
 
@@ -379,7 +502,7 @@ public:
         auto* const ptr = _assure<command>();
         const auto fut  = future_entity_t{ inframe_index_++ };
         ::new (ptr) command{ fut };
-        commands_.emplace_back(ptr);
+        _append(ptr);
         return fut;
     }
 
@@ -391,7 +514,7 @@ public:
         auto* const ptr = _assure<command>();
         const auto fut  = future_entity_t{ inframe_index_++ };
         ::new (ptr) command{ fut, std::forward<Components>(components)... };
-        commands_.emplace_back(ptr);
+        _append(ptr);
         return fut;
     }
 
@@ -402,7 +525,7 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
     template <component... Components>
@@ -412,7 +535,7 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity, std::forward<Components>(components)... };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
     template <component... Components>
@@ -422,7 +545,7 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
     template <component... Components>
@@ -432,7 +555,7 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity, std::forward<Components>(components)... };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
     template <component... Components>
@@ -442,7 +565,7 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
     template <component... Components>
@@ -452,7 +575,7 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
     void kill(future_entity_t entity) {
@@ -460,7 +583,7 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
     void kill(entity_t entity) {
@@ -468,77 +591,94 @@ public:
 
         auto* const ptr = _assure<command>();
         ::new (ptr) command{ entity };
-        commands_.emplace_back(ptr);
+        _append(ptr);
     }
 
+    /// @brief Applies and destroys the recorded commands, then resets the
+    /// buffer. If a command throws, it and the ones after it are destroyed
+    /// without being applied and the buffer is reset, so that the buffer is
+    /// clean when it is reused.
     void apply(world_base<Alloc>& world) {
+        std::size_t next = 0;
+        auto guard       = make_exception_guard([this, &next]() noexcept {
+            for (; next < commands_.size(); ++next) {
+                _command_base::destroy(commands_[next]);
+            }
+            reset();
+        });
+
         _vector_t<entity_t> future_map(
             inframe_index_, commands_.get_allocator());
 
-        for (_command_base* cmd : commands_) {
+        while (next < commands_.size()) {
+            _command_base* const cmd = commands_[next];
             (*cmd)(world, future_map);
+            ++next;
             _command_base::destroy(cmd);
         }
 
-        // Every command is destroyed; keep the blocks for the next frame.
+        guard.dismiss();
+        // Every command is destroyed; the blocks go back to the pool.
         reset();
     }
 
 private:
-    template <std::size_t Align>
-    std::byte* _next_aligned(std::byte* ptr) noexcept {
-        constexpr auto magic = Align - 1;
-        return std::bit_cast<std::byte*>(
-            (std::bit_cast<std::uintptr_t>(ptr) + magic) & ~magic);
+    void _append(_command_base* command) {
+        auto guard = make_exception_guard([command]() noexcept {
+            _command_base::destroy(command);
+        });
+        commands_.push_back(command);
+        guard.dismiss();
     }
 
-    /**
-     * @return std::byte* A pointer refers to a constrcutible addr in buffer for
-     * `Command`.
-     */
+    /// @brief Reserves suitably aligned storage for a command.
     template <typename Command>
     std::byte* _assure_impl() {
         constexpr auto size  = sizeof(Command);
         constexpr auto align = alignof(Command);
 
         static_assert(
-            size <= (block_size >> 1),
+            size <= command_block_size / 2,
             "too many components or some components have huge inner storage");
 
-        auto& current = buffers_[current_];
-        auto* ptr     = current.get();
-
-        auto* aligned = _next_aligned<align>(ptr + offset_);
-
-        if (aligned + size - ptr <= block_size) {
-            offset_ = aligned + size - ptr;
-            return aligned;
+        // Region 0 is the inline storage, region N the N-th borrowed block.
+        std::byte* base = current_ == 0 ? inline_ : blocks_[current_ - 1];
+        const std::size_t capacity =
+            current_ == 0 ? inline_size : command_block_size;
+        void* aligned = base + offset_;
+        auto space    = capacity - offset_;
+        if (std::align(align, size, aligned, space) != nullptr) {
+            offset_ = capacity - space + size;
+            return static_cast<std::byte*>(aligned);
         }
 
+        // The region is full: borrow a block, which goes back to the pool
+        // once the commands are applied.
+        std::byte* block = pool_->acquire();
+        auto guard       = make_exception_guard([this, block]() noexcept {
+            pool_->release(block);
+        });
+        blocks_.push_back(block);
+        guard.dismiss();
         ++current_;
-        if (buffers_.size() == current_) [[unlikely]] {
-            ptr = static_cast<std::byte*>(
-                ::operator new(block_size, default_align));
-            buffers_.emplace_back(ptr, _ptr_deletor{});
-            aligned = _next_aligned<align>(ptr);
-            offset_ = aligned + size - ptr;
-            return aligned;
-        } else [[likely]] {
-            // Reuse a block kept by `reset()`; offsets are relative to it.
-            ptr     = buffers_[current_].get();
-            aligned = _next_aligned<align>(ptr);
-            offset_ = aligned + size - ptr;
-            return aligned;
-        }
+        aligned = block;
+        space   = command_block_size;
+        std::align(align, size, aligned, space);
+        offset_ = command_block_size - space + size;
+        return static_cast<std::byte*>(aligned);
     }
 
-    /**
-     * @return std::byte* A pointer refers to a constrcutible addr in buffer for
-     * `Command`.
-     */
+    /// @brief Reserves suitably aligned storage for a command.
     template <typename Command>
     _command_base* _assure() {
         return reinterpret_cast<_command_base*>(_assure_impl<Command>());
+    }
+
+    void _release_blocks() noexcept {
+        for (std::byte* block : blocks_) {
+            pool_->release(block);
+        }
+        blocks_.clear();
     }
 
     /// index in one frame.
@@ -547,10 +687,15 @@ private:
     std::size_t current_{};
     /// offset in current writing command buffer.
     std::size_t offset_{};
+
+    /// pool from which command blocks are borrowed
+    command_block_pool<Alloc>* pool_;
     /// commands pointer
     _vector_t<_command_base*> commands_;
-    /// buffers store commands
-    _vector_t<_unique_ptr> buffers_;
+    /// blocks borrowed from the pool once the inline storage is full
+    _vector_t<std::byte*> blocks_;
+    ATOM_NO_UNIQUE_ADDR _allocator_t<std::byte> byte_alloc_;
+    std::byte* inline_;
 };
 
 } // namespace neutron

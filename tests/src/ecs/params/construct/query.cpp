@@ -52,7 +52,7 @@ void count_positions(query<with<Position&>> qry) {
 void test_query_parameter_sees_entities_spawned_earlier() {
     constexpr auto desc = world_desc | add_systems<startup, &spawn_positions> |
                           add_systems<update, &count_positions>;
-    auto world     = make_world<desc>();
+    run_envs_for<alloc_t, desc> world;
     auto scheduler = execution::inline_scheduler{};
     visited        = 0;
 
@@ -81,7 +81,7 @@ void test_writes_through_query_persist() {
     constexpr auto desc = world_desc | add_systems<startup, &spawn_positions> |
                           add_systems<update, &move_positions> |
                           add_systems<postupdate, &sum_positions>;
-    auto world     = make_world<desc>();
+    run_envs_for<alloc_t, desc> world;
     auto scheduler = execution::inline_scheduler{};
 
     this_thread::sync_wait(world.run<startup>(scheduler, {}));
@@ -101,7 +101,7 @@ void test_archetypes_created_after_first_use_are_picked_up() {
     constexpr auto desc = world_desc | add_systems<startup, &spawn_positions> |
                           add_systems<preupdate, &spawn_moving> |
                           add_systems<update, &count_positions>;
-    auto world     = make_world<desc>();
+    run_envs_for<alloc_t, desc> world;
     auto scheduler = execution::inline_scheduler{};
 
     this_thread::sync_wait(world.run<startup>(scheduler, {}));
@@ -128,7 +128,7 @@ void test_filters_select_matching_archetypes_only() {
     constexpr auto desc = world_desc | add_systems<startup, &spawn_positions> |
                           add_systems<preupdate, &spawn_moving> |
                           add_systems<update, &count_moving>;
-    auto world     = make_world<desc>();
+    run_envs_for<alloc_t, desc> world;
     auto scheduler = execution::inline_scheduler{};
 
     this_thread::sync_wait(world.run<startup>(scheduler, {}));
@@ -169,9 +169,9 @@ void test_parallel_systems_share_one_cached_query() {
 
 void test_query_on_empty_world_yields_nothing() {
     constexpr auto desc = world_desc | add_systems<update, &count_positions>;
-    auto world          = make_world<desc>();
-    auto scheduler      = execution::inline_scheduler{};
-    visited             = 0;
+    run_envs_for<alloc_t, desc> world;
+    auto scheduler = execution::inline_scheduler{};
+    visited        = 0;
 
     this_thread::sync_wait(world.run<update>(scheduler, {}));
 

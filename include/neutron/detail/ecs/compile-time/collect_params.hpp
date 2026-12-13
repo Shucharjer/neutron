@@ -26,12 +26,12 @@ using enum stage;
 template <stage Stage, descriptor Desc, template <typename...> typename Tmp>
 struct _collect_impl {
     template <typename T>
-    using _is_tmp = _is_instance_of_impl<T, Tmp>;
+    using _is_tmp = is_instance<T, Tmp>;
 
     template <auto SysSpec>
     struct _to_param_list {
         using type =
-            type_list_filter_t<_is_tmp, typename decltype(SysSpec)::fn_args>;
+            type_list_filter_t<_is_tmp, typename decltype(SysSpec)::arg_list>;
     };
 
     using spec_list  = decltype(get_systems<Stage>(Desc()))::spec_list;
@@ -66,12 +66,12 @@ struct _collect {
 template <stage Stage, descriptor Desc, template <typename...> typename Tmp>
 struct _collect_with_sys_impl {
     template <typename T>
-    using _is_tmp = _is_instance_of_impl<T, Tmp>;
+    using _is_tmp = is_instance<T, Tmp>;
 
     template <auto SysSpec>
     struct _to_param_list {
         using param_list =
-            type_list_filter_t<_is_tmp, typename decltype(SysSpec)::fn_args>;
+            type_list_filter_t<_is_tmp, typename decltype(SysSpec)::arg_list>;
 
         template <typename T>
         struct _to_systuple;
@@ -118,12 +118,11 @@ struct _collect_with_sys {
 
 ATOM_EXPORT template <
     descriptor Desc, template <typename...> typename Tmp, bool HiFreq>
-using collect_params_of =
-    typename _collect_params::_collect<Desc, Tmp, HiFreq>::type;
+using collect_params_of = _collect_params::_collect<Desc, Tmp, HiFreq>::type;
 
 ATOM_EXPORT template <
     descriptor Desc, template <typename...> typename Tmp, bool HiFreq>
 using collect_params_with_sys_of =
-    typename _collect_params::_collect_with_sys<Desc, Tmp, HiFreq>::type;
+    _collect_params::_collect_with_sys<Desc, Tmp, HiFreq>::type;
 
 } // namespace neutron

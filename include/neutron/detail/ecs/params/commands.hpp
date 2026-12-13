@@ -1,5 +1,6 @@
 // IWYU pragma: private, include <neutron/ecs.hpp>
 #pragma once
+#include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/fwd.hpp"
 
 #ifndef ATOM_BUILDING_MODULE
@@ -62,5 +63,8 @@ namespace pmr {
 ATOM_EXPORT using commands =
     basic_commands<std::pmr::polymorphic_allocator<std::byte>>;
 }
+
+template <typename Alloc>
+struct param_spec<basic_commands<Alloc>> : param_spec_base<true> {};
 
 } // namespace neutron

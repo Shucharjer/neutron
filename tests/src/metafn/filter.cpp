@@ -28,24 +28,24 @@ int main() {
             type_list<empty, std::allocator<std::byte>>>);
 
     static_assert(std::same_as<
-                  value_list_filt_t<is_even, value_list<1, 2, 3, 4>>,
+                  value_list_filter_t<is_even, value_list<1, 2, 3, 4>>,
                   value_list<2, 4>>);
 
     // Falls back to the default when nothing matches.
     static_assert(std::same_as<
-                  type_list_filt_nempty_t<
+                  type_list_filter_nempty_t<
                       std::is_pointer, type_list<int, char>, void>,
                   void>);
 
     static_assert(std::same_as<
-                  type_list_filt_nempty_t<
+                  type_list_filter_nempty_t<
                       std::is_integral, type_list<int, char>, void>,
                   type_list<int, char>>);
 
     // Keeps the tagged lists with the given tag.
     static_assert(
         std::same_as<
-            type_list_filt_tagged_t<
+            type_list_filter_tagged_t<
                 int, type_list<
                          tagged_type_list<int, char>,
                          tagged_type_list<float, double>,
@@ -53,7 +53,7 @@ int main() {
             type_list<tagged_type_list<int, char>, tagged_value_list<int, 1>>>);
 
     static_assert(std::same_as<
-                  type_list_filt_tagged_nempty_t<
+                  type_list_filter_tagged_nempty_t<
                       float, type_list<tagged_type_list<int, char>>, void>,
                   void>);
 

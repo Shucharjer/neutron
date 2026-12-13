@@ -1,5 +1,6 @@
 // IWYU pragma: private, include <neutron/ecs.hpp>
 #pragma once
+#include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #ifndef ATOM_BUILDING_MODULE
     #include <cstddef>
     #include <tuple>
@@ -34,6 +35,9 @@ public:
 private:
     _tuple_t& tup_; // NOLINT
 };
+
+template <typename... Args>
+struct param_spec<local<Args...>> : param_spec_base<false> {};
 
 } // namespace neutron
 

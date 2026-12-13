@@ -6,6 +6,7 @@
     #include <type_traits>
 #endif
 #include "neutron/detail/ecs/concepts/resource.hpp"
+#include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/core/world_accessor.hpp"
 #include "neutron/detail/tuple/rmcvref_first.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -33,6 +34,13 @@ struct res : public std::tuple<storage_ref_t<Rsc>...> {
               rmcvref_first<std::remove_cvref_t<Rsc>>(
                   world_accessor::resources(world))...) {}
 };
+
+template <resource_like... Resources>
+struct param_spec<res<Resources...>> :
+    param_spec_base<
+        false,
+        data_access<
+            access_domain::resource, request_accessibility<Resources>>...> {};
 
 namespace internal {
 

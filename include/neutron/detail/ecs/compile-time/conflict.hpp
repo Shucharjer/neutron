@@ -13,6 +13,7 @@
 #endif
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/compile-time/queries.hpp"
+#include "neutron/detail/ecs/compile-time/system_traits.hpp"
 #include "neutron/detail/ecs/concepts/stage.hpp"
 #include "neutron/detail/ecs/params/command_list.hpp"
 #include "neutron/detail/ecs/params/commands.hpp"
@@ -50,129 +51,15 @@ concept concurrent_safe = as_concurrent_safe<std::remove_cvref_t<Ty>>;
 
 namespace internal {
 
-/// @brief Which storage an access refers to: components and resources
-/// belong to a world, globals are shared by all of them.
-enum class access_domain : std::uint8_t {
-    component,
-    resource,
-    global
-};
-
-template <access_domain Domain, typename Ty, bool Write>
-struct data_access {
-    using type                            = Ty;
-    static constexpr access_domain domain = Domain;
-    static constexpr bool write           = Write;
-};
-
-/// @brief What a parameter type accesses. `exclusive` parameters may change
-/// anything in the world and conflict with every other system unordered with
-/// them: `commands`, and any parameter type not described here.
-template <typename Param>
-struct param_access {
-    using type                      = type_list<>;
-    static constexpr bool exclusive = true;
-};
-
-template <typename... Args>
-struct param_access<local<Args...>> {
-    using type                      = type_list<>;
-    static constexpr bool exclusive = false;
-};
-
-template <typename Alloc>
-struct param_access<basic_command_list<Alloc>> {
-    using type                      = type_list<>;
-    static constexpr bool exclusive = false;
-};
-
-template <>
-struct param_access<stop_request> {
-    using type                      = type_list<>;
-    static constexpr bool exclusive = false;
-};
-
-template <typename Request>
-struct _component_access {
-    using type = data_access<
-        access_domain::component, typename Request::type,
-        Request::ability == accessibility::write>;
-};
-
-template <typename... Filters>
-struct param_access<query<Filters...>> {
-    using type = type_list_convert_t<
-        _component_access,
-        typename param_spec<query<Filters...>>::accessibilities>;
-    static constexpr bool exclusive = false;
-};
-
-// Only `T&` writes, see `storage_ref_t`.
-template <access_domain Domain, typename Ty>
-using _storage_access = data_access<
-    Domain, std::remove_cvref_t<Ty>,
-    !std::is_const_v<std::remove_reference_t<storage_ref_t<Ty>>>>;
-
-template <typename... Resources>
-struct param_access<res<Resources...>> {
-    using type =
-        type_list<_storage_access<access_domain::resource, Resources>...>;
-    static constexpr bool exclusive = false;
-};
-
-template <typename... Methods>
-struct param_access<global<Methods...>> {
-    using type = type_list<_storage_access<access_domain::global, Methods>...>;
-    static constexpr bool exclusive = false;
-};
-
-template <typename Alloc>
-struct param_access<basic_commands<Alloc>> {
-    using type                      = type_list<>;
-    static constexpr bool exclusive = true;
-};
-
-// A command list records into a buffer of its own system; the commands are
-// applied once the stage is over.
-
-template <typename Param>
-constexpr bool _is_command_list = false;
-
-template <typename Alloc>
-constexpr bool _is_command_list<basic_command_list<Alloc>> = true;
-
-/// @brief The accesses of a system, flattened over its parameters.
-template <system_spec Spec>
-struct system_access {
-    template <typename... Args>
-    static auto _cat(type_list<Args...>) -> type_list_cat_t<
-        type_list<>, typename param_access<std::remove_cvref_t<Args>>::type...>;
-
-    template <typename... Args>
-    static consteval bool _exclusive(type_list<Args...>) noexcept {
-        return (
-            false || ... || param_access<std::remove_cvref_t<Args>>::exclusive);
-    }
-
-    template <typename... Args>
-    static consteval bool _command_list(type_list<Args...>) noexcept {
-        return (false || ... || _is_command_list<std::remove_cvref_t<Args>>);
-    }
-
-    using fn_args                      = typename decltype(Spec)::fn_args;
-    using accesses                     = decltype(_cat(fn_args{}));
-    static constexpr std::size_t count = type_list_size_v<accesses>;
-    static constexpr bool exclusive    = _exclusive(fn_args{});
-    static constexpr bool command_list = _command_list(fn_args{});
-};
-
 inline constexpr std::size_t no_conflict = static_cast<std::size_t>(-1);
 
 template <typename Lhs, typename Rhs>
 constexpr bool _accesses_conflict =
     Lhs::domain == Rhs::domain &&
     std::same_as<typename Lhs::type, typename Rhs::type> &&
-    (Lhs::write || Rhs::write) && !concurrent_safe<typename Lhs::type>;
+    (Lhs::ability == accessibility::write ||
+     Rhs::ability == accessibility::write) &&
+    !concurrent_safe<typename Lhs::type>;
 
 template <typename Access, typename Accesses>
 constexpr bool _conflicts_with_any = false;
@@ -205,8 +92,8 @@ consteval std::size_t
 template <system_spec Lhs, system_spec Rhs, bool GlobalsOnly>
 consteval std::size_t _first_conflicting_access() noexcept {
     return _first_conflicting_access_of<
-        GlobalsOnly, typename system_access<Rhs>::accesses>(
-        typename system_access<Lhs>::accesses{});
+        GlobalsOnly, typename system_traits<decltype(Rhs)>::accesses>(
+        typename system_traits<decltype(Lhs)>::accesses{});
 }
 
 struct conflict {
@@ -228,7 +115,7 @@ consteval conflict find_stage_conflict() noexcept {
     using graph                 = system_graph<_add_systems_t<Stage, Specs...>>;
     constexpr std::size_t count = sizeof...(Specs);
     constexpr std::array<bool, count> exclusive{
-        system_access<Specs>::exclusive...
+        system_traits<decltype(Specs)>::exclusive...
     };
     // The first conflicting access of each pair `lhs * count + rhs`.
     constexpr auto accesses = []<std::size_t... P>(std::index_sequence<P...>) {
@@ -243,7 +130,9 @@ consteval conflict find_stage_conflict() noexcept {
                 continue;
             }
             if (exclusive[lhs] || exclusive[rhs]) {
-                return conflict{ lhs, rhs, no_conflict };
+                return conflict{ .lhs    = lhs,
+                                 .rhs    = rhs,
+                                 .access = no_conflict };
             }
             if (const auto access = accesses[(lhs * count) + rhs];
                 access != no_conflict) {
@@ -296,8 +185,9 @@ consteval bool report_stage_conflict() noexcept {
             return system_with_commands_is_not_ordered_with_another<
                 lhs.fn, rhs.fn>::value;
         } else {
-            using data = typename type_list_element_t<
-                Found.access, typename system_access<lhs>::accesses>::type;
+            using data = type_list_element_t<
+                Found.access,
+                typename system_traits<decltype(lhs)>::accesses>::type;
             return systems_that_may_run_at_the_same_time_access_the_same_data<
                 lhs.fn, rhs.fn, data>::value;
         }
@@ -331,10 +221,10 @@ struct systems_of_worlds_in_different_run_envs_access_the_same_global {
 };
 
 template <typename Lhs, typename Rhs>
-struct _cross_world_conflict;
+struct cross_world_conflict;
 
 template <stage LhsStage, system_spec... Ls, stage RhsStage, system_spec... Rs>
-struct _cross_world_conflict<
+struct cross_world_conflict<
     _add_systems_t<LhsStage, Ls...>, _add_systems_t<RhsStage, Rs...>> {
     static consteval conflict find() noexcept {
         conflict result{};
@@ -372,8 +262,9 @@ struct _cross_world_conflict<
                 value_list_element_v<Found.lhs, value_list<Ls...>>;
             constexpr auto rhs =
                 value_list_element_v<Found.rhs, value_list<Rs...>>;
-            using data = typename type_list_element_t<
-                Found.access, typename system_access<lhs>::accesses>::type;
+            using data = type_list_element_t<
+                Found.access,
+                typename system_traits<decltype(lhs)>::accesses>::type;
             return Report<lhs.fn, rhs.fn, data>::value;
         }
     }
@@ -389,7 +280,7 @@ template <
     template <auto, auto, typename> typename Report, typename Lhs, typename Rhs,
     stage L, stage R>
 consteval bool _check_stage_pair() noexcept {
-    return _cross_world_conflict<
+    return cross_world_conflict<
         decltype(get_systems<L>(Lhs{})),
         decltype(get_systems<R>(Rhs{}))>::template report<Report>();
 }
@@ -397,7 +288,7 @@ consteval bool _check_stage_pair() noexcept {
 /// @brief The high-frequency stages are `events` to `render`.
 inline constexpr std::size_t _first_hifreq_stage =
     static_cast<std::size_t>(stage::events);
-inline constexpr std::size_t _hifreq_stage_count =
+inline constexpr std::size_t _hifreqnum_stages =
     static_cast<std::size_t>(stage::render) + 1 - _first_hifreq_stage;
 
 template <
@@ -411,7 +302,7 @@ consteval bool _check_world_pair() noexcept {
                 _check_stage_pair<
                     Report, Lhs, Rhs, static_cast<stage>(S),
                     static_cast<stage>(S)>());
-        }(std::make_index_sequence<_stage_count>());
+        }(std::make_index_sequence<num_stages>());
     } else {
         return []<std::size_t... P>(std::index_sequence<P...>) {
             return (
@@ -419,11 +310,11 @@ consteval bool _check_world_pair() noexcept {
                 _check_stage_pair<
                     Report, Lhs, Rhs,
                     static_cast<stage>(
-                        _first_hifreq_stage + (P / _hifreq_stage_count)),
+                        _first_hifreq_stage + (P / _hifreqnum_stages)),
                     static_cast<stage>(
-                        _first_hifreq_stage + (P % _hifreq_stage_count))>());
+                        _first_hifreq_stage + (P % _hifreqnum_stages))>());
         }(std::make_index_sequence<
-                   _hifreq_stage_count * _hifreq_stage_count>());
+                   _hifreqnum_stages * _hifreqnum_stages>());
     }
 }
 

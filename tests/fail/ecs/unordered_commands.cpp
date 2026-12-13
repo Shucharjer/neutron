@@ -17,6 +17,6 @@ void other() {}
 constexpr auto desc = world_desc | add_systems<stage::update, &spawn, &other>;
 
 int main() {
-    auto world = make_world<desc>();
-    static_cast<void>(world);
+    run_envs_for<std::allocator<std::byte>, desc> envs;
+    static_cast<void>(envs);
 }

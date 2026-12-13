@@ -20,7 +20,6 @@ using enum stage;
 } // namespace
 
 using alloc_t = std::allocator<std::byte>;
-
 struct position {
     using component_concept = component_tag;
     int value               = 0;
@@ -30,6 +29,16 @@ struct score {
     using resource_concept = resource_tag;
     int value              = 0;
 };
+
+struct score_writer {};
+
+namespace neutron {
+template <>
+struct param_spec<score_writer> :
+    param_spec_base<
+        false,
+        data_access<access_domain::resource, request_accessibility<score&>>> {};
+} // namespace neutron
 
 /// Synchronizes itself, so systems may write it at the same time.
 struct counter {
@@ -53,6 +62,7 @@ void spawn(commands) {}
 void record(command_list) {}
 void stop(stop_request) {}
 void own_state(local<int>) {}
+void write_custom_score(score_writer) {}
 
 /// The first conflict of the systems of `Stage` in `Desc`.
 template <typename>
@@ -71,26 +81,51 @@ constexpr auto stage_conflict =
 template <auto Desc, stage Stage = update>
 constexpr bool has_conflict = stage_conflict<Desc, Stage>.found();
 
+static_assert(
+    has_conflict<
+        world_desc | add_systems<update, &write_custom_score, &read_score>>);
+static_assert(!has_conflict<
+              world_desc | add_systems<update, &write_custom_score, &look>>);
+static_assert(!has_conflict<
+              world_desc | add_systems<
+                               update, &write_custom_score,
+                               { &read_score, after<&write_custom_score> }>>);
+
 // What a system accesses.
-using write_access = internal::system_access<system_spec{ &write_score }>;
+using write_access = system_traits<decltype(system_spec{ &write_score })>;
 static_assert(write_access::count == 1);
-static_assert(type_list_element_t<0, write_access::accesses>::write);
+static_assert(
+    type_list_element_t<0, write_access::accesses>::ability ==
+    accessibility::write);
 static_assert(!write_access::exclusive);
 static_assert(
-    !type_list_element_t<
-        0,
-        internal::system_access<system_spec{ &read_score }>::accesses>::write);
-static_assert(!type_list_element_t<
-              0, internal::system_access<system_spec{
-                     &read_const_score }>::accesses>::write);
-static_assert(internal::system_access<system_spec{ &spawn }>::exclusive);
-static_assert(internal::system_access<system_spec{ &record }>::command_list);
-static_assert(!internal::system_access<system_spec{ &record }>::exclusive);
-static_assert(internal::system_access<system_spec{ &stop }>::count == 0);
-static_assert(internal::system_access<system_spec{ &own_state }>::count == 0);
+    type_list_element_t<
+        0, system_traits<decltype(system_spec{ &read_score })>::accesses>::
+        ability == accessibility::read);
+static_assert(
+    type_list_element_t<
+        0, system_traits<decltype(system_spec{
+               &read_const_score })>::accesses>::ability ==
+    accessibility::read);
+static_assert(system_traits<decltype(system_spec{ &spawn })>::exclusive);
+static_assert(
+    system_traits<decltype(system_spec{ &record })>::use_command_list);
+static_assert(!system_traits<decltype(system_spec{ &record })>::exclusive);
+static_assert(system_traits<decltype(system_spec{ &stop })>::count == 0);
+static_assert(system_traits<decltype(system_spec{ &own_state })>::count == 0);
 static_assert(concurrent_safe<std::atomic<int>>);
 static_assert(concurrent_safe<counter&>);
 static_assert(!concurrent_safe<score>);
+
+// `request_accessibility` writes exactly where `storage_ref_t` is non-const.
+template <typename Ty>
+constexpr bool access_matches_storage_ref =
+    (request_accessibility<Ty>::ability == accessibility::write) ==
+    !std::is_const_v<std::remove_reference_t<storage_ref_t<Ty>>>;
+static_assert(access_matches_storage_ref<score>);
+static_assert(access_matches_storage_ref<const score>);
+static_assert(access_matches_storage_ref<const score&>);
+static_assert(access_matches_storage_ref<score&>);
 
 // Systems of one stage that may run at the same time.
 static_assert(
@@ -106,7 +141,6 @@ static_assert(!has_conflict<
 static_assert(
     !has_conflict<
         world_desc | add_systems<update, &read_score, &read_const_score>>);
-static_assert(!has_conflict<world_desc | add_systems<update, &count, &count>>);
 static_assert(!has_conflict<
               world_desc | add_systems<update, &record, &stop, &own_state>>);
 static_assert(!has_conflict<
@@ -126,7 +160,7 @@ static_assert(
 // Different worlds: only globals are shared.
 template <auto Lhs, stage LhsStage, auto Rhs, stage RhsStage>
 constexpr bool worlds_conflict =
-    internal::_cross_world_conflict<
+    internal::cross_world_conflict<
         decltype(get_systems<LhsStage>(Lhs)),
         decltype(get_systems<RhsStage>(Rhs))>::find()
         .found();

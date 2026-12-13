@@ -20,8 +20,8 @@ namespace {
 void hint(local<int>) {}
 
 void test_local_is_value_initialized_and_persists() {
-    constexpr auto desc        = world_desc | add_systems<update, hint>;
-    auto world                 = make_world<desc>();
+    constexpr auto desc = world_desc | add_systems<update, hint>;
+    basic_world<std::remove_cvref_t<decltype(desc)>> world;
     constexpr int stored_value = 32;
 
     {

@@ -151,6 +151,24 @@ ATOM_EXPORT template <typename Filter, typename Alloc>
 concept query_filter = _query_filter::_has_init<Filter, Alloc> ||
                        _query_filter::_has_fetch<Filter, Alloc>;
 
+namespace internal {
+
+template <typename... Filters>
+struct query_traits {
+    using filters_type   = type_list<Filters...>;
+    using component_list = type_list_recurse_expose_t<
+        bundle,
+        type_list_expose_t<with, type_list_filter_t<_is_with, filters_type>>,
+        same_cvref>;
+    using nempty_comp_list =
+        type_list_filter_t<_concepts::nonempty, component_list>;
+    using rnempty_comp_list =
+        type_list_convert_t<std::remove_cvref, nempty_comp_list>;
+    using slice_t = type_list_rebind_t<slice, rnempty_comp_list>;
+};
+
+} // namespace internal
+
 namespace _basic_querior {
 
 template <std_simple_allocator Alloc, typename... Filters>
@@ -178,21 +196,16 @@ struct _basic_querior_base {
         std::bool_constant<_query_filter::_has_fetch<
             Filter, _allocator_t<std::byte>, _archetype_t>> {};
 
-    using filters_type   = type_list<Filters...>;
-    using component_list = type_list_recurse_expose_t<
-        bundle,
-        type_list_expose_t<
-            with, type_list_filter_t<_is_with, type_list<Filters...>>>,
-        same_cvref>;
+    using traits = internal::query_traits<Filters...>;
+    using filters_type = typename traits::filters_type;
+    using component_list = typename traits::component_list;
     using initable_filters  = type_list_filter_t<_has_init, filters_type>;
     using fetchable_filters = type_list_filter_t<_has_fetch, filters_type>;
-    using nempty_comp_list =
-        type_list_filter_t<_concepts::nonempty, component_list>;
-    using rnempty_comp_list =
-        type_list_convert_t<std::remove_cvref, nempty_comp_list>;
-    using slice_t        = type_list_rebind_t<slice, rnempty_comp_list>;
-    using allocator_type = _allocator_t<slice_t>;
-    using value_type     = slice_t;
+    using nempty_comp_list  = typename traits::nempty_comp_list;
+    using rnempty_comp_list = typename traits::rnempty_comp_list;
+    using slice_t           = typename traits::slice_t;
+    using allocator_type    = _allocator_t<slice_t>;
+    using value_type        = slice_t;
 
     _basic_querior_base() = default;
 
@@ -200,8 +213,9 @@ struct _basic_querior_base {
     _basic_querior_base(const Al& alloc) : slices(alloc) {}
 
     template <typename... Flt>
-    ATOM_ATTRS(ATOM_NODISCARD) static bool
-        init(type_list<Flt...>, const _archetype_t& archetype) noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    static bool init(
+        type_list<Flt...>, const _archetype_t& archetype) noexcept {
         return (Flt{}.init(archetype) && ...);
     }
 

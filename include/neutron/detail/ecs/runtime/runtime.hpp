@@ -370,8 +370,20 @@ public:
             return 0;
         }
 
-        _run_envs_t envs{ alloc_ };
-        _point_worlds_at_stop(envs, std::make_index_sequence<_env_count>());
+        const std::size_t parallelism = [&] {
+            if constexpr (
+                (false || ... ||
+                 internal::dynamic_command_buffers<
+                     std::remove_cvref_t<decltype(Worlds)>>) &&
+                parallelism_scheduler_provider<Sp>) {
+                return (std::max)(std::size_t{ 1 },
+                                  static_cast<std::size_t>(
+                                      sp_.available_parallelism()));
+            } else {
+                return std::size_t{ 1 };
+            }
+        }();
+        _run_envs_t envs{ alloc_, parallelism };
 
         execution::run_loop loop;
         std::conditional_t<_needs_timer, _timer_t, _no_timer> timer;
@@ -414,17 +426,6 @@ public:
     }
 
 private:
-    template <std::size_t... Is>
-    void _point_worlds_at_stop(_run_envs_t& envs, std::index_sequence<Is...>) {
-        auto point = [this]<typename Env>(Env& env) {
-            [&]<std::size_t... Ws>(std::index_sequence<Ws...>) {
-                ((world_accessor::stop_source(env.template get<Ws>()) = &stop_),
-                 ...);
-            }(std::make_index_sequence<std::tuple_size_v<Env>>());
-        };
-        (point(std::get<Is>(envs)), ...);
-    }
-
     // Keeps the first error. It is read once every frame loop has ended,
     // which `active_` orders after this write.
     void _record(std::exception_ptr error) noexcept {
@@ -477,7 +478,7 @@ private:
         using duration = std::chrono::duration<double>;
         return [&]<std::size_t... Ws>(std::index_sequence<Ws...>) {
             const std::array<duration, sizeof...(Ws)> intervals{
-                env.template get<Ws>().get_tick_interval()...
+                env.template params<Ws>().get_tick_interval()...
             };
             const bool unthrottled =
                 std::ranges::any_of(intervals, [](duration interval) {

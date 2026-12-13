@@ -315,3 +315,8 @@
         #define ATOM_NODEBUG
     #endif
 #endif
+
+#ifndef ATOM_LITERAL
+// NOLINTNEXTLINE
+    #define ATOM_LITERAL(text) /* clang-format off */ text /* clang-format on */
+#endif

@@ -1,5 +1,7 @@
 .clangd
 .cache
+.clice
+.claude
 .vs
 .vscode
 CLAUDE.md

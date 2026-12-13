@@ -112,11 +112,13 @@ class stage_sender {
 public:
     using sender_concept = execution::sender_tag;
 
+    using buffers_t = Tasks::template buffers_t<World>;
+
     stage_sender(
-        Tasks& tasks, World& world, Scheduler scheduler,
+        Tasks& tasks, World& world, buffers_t buffers, Scheduler scheduler,
         _time_point_t time) noexcept
-        : tasks_(&tasks), world_(&world), scheduler_(std::move(scheduler)),
-          time_(time) {}
+        : tasks_(&tasks), world_(&world), buffers_(buffers),
+          scheduler_(std::move(scheduler)), time_(time) {}
 
     // stdexec queries completion signatures through a member function that
     // takes the environment as an argument.
@@ -135,20 +137,23 @@ public:
     template <execution::receiver Receiver>
     auto connect(Receiver receiver) && {
         return _stage_operation<Tasks, World, Scheduler, Receiver>{
-            *tasks_, *world_, std::move(scheduler_), time_, std::move(receiver)
+            *tasks_,  *world_,
+            buffers_, std::move(scheduler_),
+            time_,    std::move(receiver)
         };
     }
 
 private:
     Tasks* tasks_;
     World* world_;
+    buffers_t buffers_;
     Scheduler scheduler_;
     _time_point_t time_;
 };
 
 template <typename Tasks, typename World, typename Scheduler, typename Receiver>
 class _stage_operation {
-    using plan = typename Tasks::plan;
+    using plan = Tasks::plan;
 
     static constexpr std::size_t count = plan::count;
     static constexpr auto npos         = plan::npos;
@@ -160,20 +165,25 @@ class _stage_operation {
 
     // Runs system I, unless it is skipped; what happens before it (applying
     // command lists, see `stage_tasks::before`) happens either way.
-    using invoker_t = void (*)(Tasks&, World&, _time_point_t, bool);
+    using buffers_t = Tasks::template buffers_t<World>;
+    // The result tells whether the system cancelled the ones depending on it.
+    using invoker_t = bool (*)(Tasks&, World&, buffers_t&, _time_point_t, bool);
     using due_t     = bool (*)(const Tasks&, _time_point_t) noexcept;
-    static constexpr auto invokers =
-        []<std::size_t... Is>(std::index_sequence<Is...>) {
-            return std::array<invoker_t, count>{
-                +[](Tasks& tasks, World& world, _time_point_t time, bool skip) {
-                    Tasks::template before<Is>(world);
-                    if (!skip) {
-                        tasks.template invoke<Is>(world, time);
-                        Tasks::template after<Is>(world);
-                    }
-                }...
-            };
-        }(std::make_index_sequence<count>());
+    static constexpr auto invokers = []<std::size_t... Is>(
+                                         std::index_sequence<Is...>) {
+        return std::array<invoker_t, count>{ +[](Tasks& tasks, World& world,
+                                                 buffers_t& buffers,
+                                                 _time_point_t time,
+                                                 bool skip) -> bool {
+            Tasks::template before<Is>(world, buffers);
+            if (skip) {
+                return false;
+            }
+            const bool cancel = tasks.template invoke<Is>(world, buffers, time);
+            Tasks::template after<Is>(world);
+            return cancel;
+        }... };
+    }(std::make_index_sequence<count>());
 
     static constexpr auto dues =
         []<std::size_t... Is>(std::index_sequence<Is...>) {
@@ -251,10 +261,10 @@ public:
     using operation_state_concept = execution::operation_state_tag;
 
     _stage_operation(
-        Tasks& tasks, World& world, Scheduler&& scheduler, _time_point_t time,
-        Receiver&& receiver)
+        Tasks& tasks, World& world, buffers_t buffers, Scheduler&& scheduler,
+        _time_point_t time, Receiver&& receiver)
         : tasks_(&tasks), world_(&world), scheduler_(std::move(scheduler)),
-          time_(time), receiver_(std::move(receiver)) {
+          time_(time), receiver_(std::move(receiver)), buffers_(buffers) {
         for (std::size_t task = 0; task < count; ++task) {
             pending_[task].store(plan::preds[task], std::memory_order_relaxed);
         }
@@ -316,8 +326,8 @@ private:
 
     template <typename Error>
     static std::exception_ptr _as_exception_ptr(Error&& error) noexcept {
-        if constexpr (std::same_as<
-                          std::remove_cvref_t<Error>, std::exception_ptr>) {
+        if constexpr (
+            std::same_as<std::remove_cvref_t<Error>, std::exception_ptr>) {
             return std::forward<Error>(error);
         } else {
             return std::make_exception_ptr(std::forward<Error>(error));
@@ -385,15 +395,22 @@ private:
     // Runs `node`, then keeps running the inline tail it makes ready.
     void _run(std::uint16_t node, bool skip) noexcept {
         for (;;) {
-            ATOM_TRY { invokers[node](*tasks_, *world_, time_, skip); }
+            bool cancelled = false;
+            ATOM_TRY {
+                cancelled =
+                    invokers[node](*tasks_, *world_, buffers_, time_, skip);
+            }
             ATOM_CATCH(...) {
                 _record(std::current_exception());
                 skip = true;
             }
-            const std::uint32_t delta =
-                skip ? poisoned - 1 : static_cast<std::uint32_t>(-1);
-            std::uint16_t tail = npos;
-            bool tail_skip     = false;
+            // A system that asked to stop cancels the ones depending on it
+            // like a failure does, but no error is recorded.
+            const std::uint32_t delta = (skip || cancelled)
+                                            ? poisoned - 1
+                                            : static_cast<std::uint32_t>(-1);
+            std::uint16_t tail        = npos;
+            bool tail_skip            = false;
             for (auto edge = plan::succ_offsets[node];
                  edge != plan::succ_offsets[node + 1]; ++edge) {
                 const auto succ = plan::succs[edge];
@@ -424,7 +441,7 @@ private:
     }
 
     void _complete() noexcept {
-        ATOM_TRY { Tasks::finish(*world_); }
+        ATOM_TRY { Tasks::finish(*world_, buffers_); }
         ATOM_CATCH(...) { _record(std::current_exception()); }
         if (failed_.load(std::memory_order_acquire)) {
             execution::set_error(std::move(receiver_), std::move(error_));
@@ -442,6 +459,7 @@ private:
     std::atomic<std::size_t> remaining_;
     std::atomic<bool> failed_{ false };
     std::exception_ptr error_;
+    buffers_t buffers_{};
     bool start_live_ = false;
     ATOM_NO_UNIQUE_ADDR _start_storage_t start_op_;
     std::array<bool, plan::slot_count> live_{};

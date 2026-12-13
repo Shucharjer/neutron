@@ -200,7 +200,8 @@ void test_add_after_remove_noop_uses_distinct_transition_cache() {
 
 void test_command_buffer_adds_components_to_future_entity() {
     basic_world<world_descriptor_t<>> world;
-    command_buffer<> buffer;
+    command_block_pool<std::allocator<std::byte>> pool;
+    command_buffer<> buffer{ &pool };
 
     const auto future = buffer.spawn(Position{ 10, 11 });
     buffer.add_components(future, Velocity{ 12, 13 });
@@ -215,7 +216,8 @@ void test_command_buffer_adds_components_to_future_entity() {
 
 void test_command_buffer_removes_components_from_future_entity() {
     basic_world<world_descriptor_t<>> world;
-    command_buffer<> buffer;
+    command_block_pool<std::allocator<std::byte>> pool;
+    command_buffer<> buffer{ &pool };
 
     const auto future = buffer.spawn(Position{ 20, 21 }, Velocity{ 22, 23 });
     buffer.remove_components<Velocity>(future);

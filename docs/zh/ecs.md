@@ -306,11 +306,57 @@ inline constexpr construct_from_world_t<Stage, Sys, T> construct_from_world;
 
 #### `add_systems`
 
+```c++
+template <stage Stage, auto... Requires>
+inline constexpr add_systems_t<Stage, Requires...> add_systems;
+```
+
+目前计划支持的约束包括 `before`, `after`, `tick_rate` 和 `invoke_parallel`.
+
+##### `before` 与 `after`
+
+
+
+##### `tick_rate`
+
+
+
+##### `invoke_parallel`
+
+
+
 #### `execute`
+
+```c++
+template <auto... Policy>
+inline constexpr execute_t<Policy...> execute;
+```
+
+目前计划支持的策略有 `individual`, `group`, 和 `tick_rate`.
+
+##### `individual`
+
+##### `group`
+
+##### `tick_rate`
 
 #### `enable_render` & `enable_events`
 
+```c++
+struct enable_events_t {
+    static constexpr bool enabled_events = true;
+};
+inline constexpr enabled_features_t<enable_events_t> enable_events;
+
+struct enable_render_t {
+    static constexpr bool enabled_render = true;
+};
+inline constexpr enabled_features_t<enable_render_t> enable_render;
+```
+
 #### `set_identifier`
+
+
 
 #### 自定义描述符 
 
@@ -331,6 +377,48 @@ inline constexpr construct_from_world_t<Stage, Sys, T> construct_from_world;
 ### `command_buffer`: 无虚函数的类型擦除存储
 
 ### `world_descriptor_t`: 编译期数据推导
+
+系统元信息统一通过 `system_traits<Spec>` 获取, 其中 `Spec` 是
+`decltype(system_spec{...})`. `system_spec` 与 `system_traits` 都使用
+`arg_list` 表示函数参数列表; traits 同时提供 `require_list`、`accesses`、
+`count`、`exclusive`、`use_commands`、`use_command_list`、`tick_rate`、
+`individual` 和 `parallelism`. 普通函数、`noexcept` 函数及带 cv/ref 的
+Spec 类型使用相同的解析路径.
+
+参数访问通过特化 `param_spec<T>` 描述. 未特化的参数保守地要求独占世界;
+自定义参数可以继承 `param_spec_base<Exclusive, Accesses...>`, 例如声明
+一个参数会写入世界资源 `Score`:
+
+```cpp
+template <>
+struct neutron::param_spec<ScoreWriter> : neutron::param_spec_base<
+    false,
+    neutron::data_access<
+        neutron::access_domain::resource,
+        neutron::request_accessibility<Score&>>> {};
+```
+
+`access_domain` 区分组件、世界资源和全局数据. `request_accessibility<T>`
+保留现有规则: `T&` 表示写入, `T`、`const T`、`const T&` 表示读取.
+`param_spec` 的访问列表和常量标志由 traits 的约束检查, 并直接用于调度冲突分析.
+这里仅描述访问权限; 自定义参数仍需通过构造函数或 `construct_from_world_t`
+提供构造方式. 基类的 `command_list` 默认为 `false`, 仅延迟命令参数将其设为
+`true`, 以请求对应的系统命令缓冲区.
+
+自定义系统 requirement 先特化 `as_system_requirement<T> = true`, 再按需
+特化 `system_requirement_traits<T>`, 提供常量 `int tick_rate`、
+`bool individual` 或 `std::size_t parallelism`. 未提供的字段使用默认值;
+没有这些字段的 requirement 可保留在 `require_list` 中供扩展使用.
+每种策略字段只能指定一次, 内置 requirement 与自定义 requirement 重复
+指定同一字段也会产生编译错误. `invoke_parallel<N>` 保留为待实现接口,
+当前不改变系统调用次数或调度行为, 但会参与命令缓冲区容量计算:
+需要 `command_list` 的系统在 `N > 0` 时总共预留 `N` 个缓冲区;
+`N == 0` 时使用 runtime 从 scheduler provider 的 `available_parallelism()`
+获取的数量. provider 没有该接口或返回 0 时使用 1.
+没有 `invoke_parallel` 的命令系统需要 1 个缓冲区, 不使用 `command_list`
+的系统不计入需求. 同一阶段累加各系统需求, 世界在各阶段之间复用缓冲区,
+因此总容量取各阶段需求的最大值. 手动构造 `world_state` 或运行环境时,
+可通过分配器之后的第二个构造参数传入运行时并行度, 默认为 1.
 
 ### `querior`: 查询复用
 

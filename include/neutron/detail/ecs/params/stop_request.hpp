@@ -1,33 +1,32 @@
 // IWYU pragma: private, include <neutron/ecs.hpp>
 #pragma once
-#include "neutron/detail/ecs/core/world_accessor.hpp"
-#include "neutron/detail/ecs/fwd.hpp"
-#include "neutron/detail/execution/core.hpp"
+#include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
 
 /**
- * @brief System parameter that asks the runtime to stop.
+ * @brief System parameter that cancels what follows the system taking it.
  *
- * Every frame loop finishes its current frame, then runs `last` and
- * `shutdown`. Thread-safe, so it accesses nothing in the sense of the
- * conflict check.
+ * The systems of the same stage run that depend on it, directly or not, are
+ * skipped; that is not an error. Systems that do not depend on it, other
+ * stages and the frame loop of the runtime are not affected: whether the
+ * runtime keeps running is up to the payload.
  */
 ATOM_EXPORT class stop_request {
 public:
-    template <internal::world World>
-    explicit stop_request(World& world) noexcept
-        : source_(world_accessor::stop_source(world)) {}
+    explicit constexpr stop_request(bool& flag) noexcept : flag_(&flag) {}
 
-    void request_stop() const noexcept { source_->request_stop(); }
+    constexpr void request_stop() const noexcept { *flag_ = true; }
 
-    ATOM_ATTRS(ATOM_NODISCARD) bool stop_requested() const noexcept {
-        return source_->stop_requested();
-    }
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr bool stop_requested() const noexcept { return *flag_; }
 
 private:
-    execution::inplace_stop_source* source_;
+    bool* flag_;
 };
+
+template <>
+struct param_spec<stop_request> : param_spec_base<false> {};
 
 } // namespace neutron
