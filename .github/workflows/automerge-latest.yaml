@@ -1,0 +1,21 @@
+name: merge latest into master
+on:
+  schedule:
+    - cron: '0 4 1 * *'
+      timezone: 'Asia/Shanghai'
+  workflow_dispatch: 
+permissions:
+  contents: write
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name "Shucharjer"
+          git config user.email "112451088+Shucharjer@users.noreply.github.com"
+          git fetch
+          git switch master
+          git merge --ff-only latest && git push origin master
