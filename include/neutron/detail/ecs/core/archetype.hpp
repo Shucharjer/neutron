@@ -21,6 +21,7 @@
 #endif
 #include "neutron/detail/algorithm/branchless_lower_bound.hpp"
 #include "neutron/detail/concepts/allocator.hpp"
+#include "neutron/detail/concepts/trivially_relocatible.hpp"
 #include "neutron/detail/containers/shift_map_impl.hpp"
 #include "neutron/detail/containers/small_vector_impl.hpp"
 #include "neutron/detail/ecs/concepts/component.hpp"
@@ -35,7 +36,6 @@
 #include "neutron/detail/metafn/size.hpp"
 #include "neutron/detail/ranges/concepts.hpp"
 #include "neutron/detail/reflection/hash.hpp"
-#include "neutron/detail/reflection/type_traits.hpp"
 #include "neutron/detail/tuple/rmcvref_first.hpp"
 #include "neutron/detail/utility/immediately.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -76,137 +76,60 @@ ATOM_CONSTEXPR_SINCE_CXX26 void _deallocate(
     std::allocator_traits<Alloc>::deallocate(alloc, ptr, count);
 }
 
-/// @brief Whether a column can be relocated without risking an exception.
-template <typename T>
-constexpr bool _relocates_nothrow =
-    trivially_relocatible<T> || std::is_nothrow_move_constructible_v<T>;
-
-template <typename T>
+/// @brief Resolves a row in a flat column or a table of fixed-size blocks.
+template <component T>
 ATOM_ATTRS(ATOM_NODISCARD, ATOM_ALWAYS_INLINE, ATOM_NODEBUG)
-inline ATOM_CONSTEXPR_SINCE_CXX26 auto _column(void* buffer) noexcept -> T* {
-    return static_cast<T*>(buffer);
-}
-
-// Typed relocation of every column. Columns whose relocation may throw are
-// copied first, so a failure leaves the source columns untouched.
-
-template <
-    std::size_t Index, typename Components, typename Alloc, std::size_t Size>
-ATOM_CONSTEXPR_SINCE_CXX26 void _allocate_column(
-    const Alloc& alloc, std::array<void*, Size>& nbufs, std::size_t ncap) {
-    using comp_t = type_list_element_t<Index, Components>;
-    if constexpr (!std::is_empty_v<comp_t>) {
-        nbufs[Index] = _allocate(rebind_alloc_t<Alloc, comp_t>{ alloc }, ncap);
+inline ATOM_CONSTEXPR_SINCE_CXX26
+    auto _row(void* column, std::size_t index) noexcept -> T* {
+    constexpr auto limit = contiguous_limit_of<T>();
+    if constexpr (limit == 0) {
+        return static_cast<T*>(column) + index;
+    } else {
+        return static_cast<T**>(column)[index / limit] + index % limit;
     }
 }
 
-template <std::size_t Index, typename Components, std::size_t Size>
-ATOM_CONSTEXPR_SINCE_CXX26 void _copy_column(
-    std::span<void*, Size> bufs, const std::array<void*, Size>& nbufs,
-    std::array<bool, Size>& copied, std::size_t size) {
-    using comp_t = type_list_element_t<Index, Components>;
-    if constexpr (!std::is_empty_v<comp_t> && !_relocates_nothrow<comp_t>) {
-        uninitialized_move_if_noexcept_n(
-            _column<comp_t>(bufs[Index]), size, _column<comp_t>(nbufs[Index]));
-        copied[Index] = true;
-    }
-}
-
-template <std::size_t Index, typename Components, std::size_t Size>
-ATOM_CONSTEXPR_SINCE_CXX26 void _move_column(
-    std::span<void*, Size> bufs, const std::array<void*, Size>& nbufs,
-    std::size_t size) noexcept {
-    using comp_t = type_list_element_t<Index, Components>;
-    if constexpr (!std::is_empty_v<comp_t> && _relocates_nothrow<comp_t>) {
-        auto* const src = _column<comp_t>(bufs[Index]);
-        auto* const dst = _column<comp_t>(nbufs[Index]);
-        if constexpr (trivially_relocatible<comp_t>) {
-            if ATOM_CONST_EVALUATED {
-                std::uninitialized_move_n(src, size, dst);
-                std::destroy_n(src, size);
-            } else {
-                // Relocation ends the lifetime of the sources.
-                std::memcpy(dst, src, sizeof(comp_t) * size);
-            }
+template <component T>
+ATOM_CONSTEXPR_SINCE_CXX26 void
+    _destroy(void* column, std::size_t first, std::size_t count) noexcept {
+    if constexpr (!std::is_empty_v<T> && !std::is_trivially_destructible_v<T>) {
+        constexpr auto limit = contiguous_limit_of<T>();
+        if constexpr (limit == 0) {
+            std::destroy_n(_row<T>(column, first), count);
         } else {
-            std::uninitialized_move_n(src, size, dst);
-            std::destroy_n(src, size);
+            while (count != 0) {
+                const auto n = (std::min)(count, limit - first % limit);
+                std::destroy_n(_row<T>(column, first), n);
+                first += n;
+                count -= n;
+            }
         }
     }
 }
 
-template <
-    std::size_t Index, typename Components, typename Alloc, std::size_t Size>
-ATOM_CONSTEXPR_SINCE_CXX26 void _discard_column(
-    const Alloc& alloc, const std::array<void*, Size>& nbufs,
-    const std::array<bool, Size>& copied, std::size_t size,
-    std::size_t ncap) noexcept {
-    using comp_t = type_list_element_t<Index, Components>;
-    if constexpr (!std::is_empty_v<comp_t>) {
-        if (nbufs[Index] == nullptr) {
-            return;
+template <component T>
+ATOM_CONSTEXPR_SINCE_CXX26 void _construct(
+    void* column, std::size_t first,
+    std::size_t count) noexcept(std::is_nothrow_default_constructible_v<T>) {
+    if constexpr (!std::is_empty_v<T>) {
+        constexpr auto limit = contiguous_limit_of<T>();
+        if constexpr (limit == 0) {
+            std::uninitialized_value_construct_n(_row<T>(column, first), count);
+        } else {
+            std::size_t done = 0;
+            auto guard       = make_exception_guard<
+                      std::is_nothrow_default_constructible_v<T>>([&]() noexcept {
+                _destroy<T>(column, first, done);
+            });
+            while (done < count) {
+                const auto index = first + done;
+                const auto n = (std::min)(count - done, limit - index % limit);
+                std::uninitialized_value_construct_n(_row<T>(column, index), n);
+                done += n;
+            }
+            guard.dismiss();
         }
-        auto* const column = _column<comp_t>(nbufs[Index]);
-        if (copied[Index]) {
-            std::destroy_n(column, size);
-        }
-        _deallocate(rebind_alloc_t<Alloc, comp_t>{ alloc }, column, ncap);
     }
-}
-
-template <
-    std::size_t Index, typename Components, typename Alloc, std::size_t Size>
-ATOM_CONSTEXPR_SINCE_CXX26 void _commit_column(
-    const Alloc& alloc, std::span<void*, Size> bufs,
-    const std::array<void*, Size>& nbufs, std::size_t size,
-    std::size_t ocap) noexcept {
-    using comp_t = type_list_element_t<Index, Components>;
-    if constexpr (!std::is_empty_v<comp_t>) {
-        auto* const column = _column<comp_t>(bufs[Index]);
-        if constexpr (!_relocates_nothrow<comp_t>) {
-            // Copied, so the sources are still alive.
-            std::destroy_n(column, size);
-        }
-        _deallocate(rebind_alloc_t<Alloc, comp_t>{ alloc }, column, ocap);
-        bufs[Index] = nbufs[Index];
-    }
-}
-
-/**
- * @brief Moves `size` rows of every column into buffers of `ncap` rows and
- * releases the old buffers of `ocap` rows.
- *
- * Strong guarantee: if an allocation or a copy throws, the columns are
- * unchanged.
- */
-template <
-    component... Components, typename Alloc,
-    std::size_t Size = sizeof...(Components)>
-ATOM_CONSTEXPR_SINCE_CXX26 void _relocate(
-    const Alloc& alloc, std::span<void*, Size> bufs, std::size_t size,
-    std::size_t ocap, std::size_t ncap) {
-    using list_t = hash_list_t<type_list<std::remove_cvref_t<Components>...>>;
-    using iseq_t = std::make_index_sequence<Size>;
-
-    std::array<void*, Size> nbufs{};
-    std::array<bool, Size> copied{};
-    auto guard = make_exception_guard([&]() noexcept {
-        [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-            (_discard_column<Is, list_t>(alloc, nbufs, copied, size, ncap),
-             ...);
-        }(iseq_t());
-    });
-
-    [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-        (_allocate_column<Is, list_t>(alloc, nbufs, ncap), ...);
-        (_copy_column<Is, list_t>(bufs, nbufs, copied, size), ...);
-    }(iseq_t());
-    guard.dismiss();
-
-    [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-        (_move_column<Is, list_t>(bufs, nbufs, size), ...);
-        (_commit_column<Is, list_t>(alloc, bufs, nbufs, size, ocap), ...);
-    }(iseq_t());
 }
 
 // Typed construction of one row; `succ` counts the kinds constructed so far.
@@ -222,7 +145,7 @@ ATOM_CONSTEXPR_SINCE_CXX26 bool _clean_for_emplace_one(
     }
 
     if constexpr (!std::is_empty_v<comp_t>) {
-        std::destroy_at(_column<comp_t>(bufs[Index]) + row);
+        std::destroy_at(_row<comp_t>(bufs[Index], row));
     }
 
     return true;
@@ -238,7 +161,7 @@ ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally_impl(
     using comp_t = type_list_element_t<Index, Components>;
 
     if constexpr (!std::is_empty_v<comp_t>) {
-        std::construct_at(_column<comp_t>(bufs[Index]) + row);
+        std::construct_at(_row<comp_t>(bufs[Index], row));
     }
 
     ++succ;
@@ -270,21 +193,22 @@ ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally(
     guard.dismiss();
 }
 
+template <typename T, typename Tup>
+constexpr bool _nothrow_from_tuple =
+    std::is_empty_v<T> ||
+    std::is_nothrow_constructible_v<
+        T, decltype(rmcvref_first<T>(std::declval<Tup>()))>;
+
 template <
-    std::size_t Index, typename Components, typename Tup, std::size_t Size>
+    std::size_t Index, typename Components, typename Tup, std::size_t Size,
+    typename Comp = type_list_element_t<Index, Components>>
 ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally_impl(
     std::span<void* const, Size> bufs, std::size_t row, std::size_t& succ,
-    Tup&& vals) noexcept(std::
-                             is_nothrow_constructible_v<
-                                 std::remove_cvref_t<
-                                     type_list_element_t<Index, Components>>,
-                                 type_list_element_t<Index, Components>>) {
-    using comp_t = std::remove_cvref_t<type_list_element_t<Index, Components>>;
-
-    if constexpr (!std::is_empty_v<comp_t>) {
+    Tup&& vals) noexcept(_nothrow_from_tuple<Comp, Tup>) {
+    if constexpr (!std::is_empty_v<Comp>) {
         std::construct_at(
-            _column<comp_t>(bufs[Index]) + row,
-            rmcvref_first<comp_t>(std::forward<Tup>(vals)));
+            _row<Comp>(bufs[Index], row),
+            rmcvref_first<Comp>(std::forward<Tup>(vals)));
     }
 
     ++succ;
@@ -294,14 +218,12 @@ template <component... Components, typename Tup>
 ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally(
     std::span<void* const, sizeof...(Components)> bufs, std::size_t row,
     Tup&&
-        vals) noexcept((std::is_nothrow_constructible_v<std::decay_t<Components>, Components> && ...)) {
+        vals) noexcept((_nothrow_from_tuple<std::remove_cvref_t<Components>, Tup> && ...)) {
     using list_t = hash_list_t<type_list<std::remove_cvref_t<Components>...>>;
     using iseq_t = std::index_sequence_for<Components...>;
 
     constexpr bool nothrow =
-        (std::is_nothrow_constructible_v<
-             std::decay_t<Components>, Components> &&
-         ...);
+        (_nothrow_from_tuple<std::remove_cvref_t<Components>, Tup> && ...);
 
     [[maybe_unused]] std::size_t succ = 0;
     [[maybe_unused]] auto guard =
@@ -334,10 +256,10 @@ ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally(
 /**
  * @brief Represents a homogeneous collection of entities sharing the same set
  * of components.
-
+ *
  * An archetype stores components in Structure-of-Arrays (SoA) layout. Each
- * component type has its own contiguous buffer, enabling efficient iteration
- * and cache-friendly access.
+ * nonempty component has an independent flat or blocked column selected by
+ * `contiguous_limit_of<T>()`.
  * @tparam Alloc Allocator type conforming to `unfancy_byte_allocator`; other
  * allocators leave the primary template undefined.
  */
@@ -369,9 +291,11 @@ private:
 
     // Type-erased operations of one component kind. Rows are addressed by
     // index, so no untyped pointer arithmetic is needed.
-    using _alloc_fn   = void* (*)(const allocator_type& alloc, size_type n);
-    using _dealloc_fn = void (*)(
-        const allocator_type& alloc, void* column, size_type n) noexcept;
+    using _alloc_fn    = void* (*)(const allocator_type&, void*, size_type,
+                                size_type);
+    using _relocate_fn = void (*)(void*, void*, size_type) noexcept;
+    using _dealloc_fn =
+        void (*)(const allocator_type&, void*, size_type, size_type) noexcept;
     using _ctor_fn     = void (*)(void* column, size_type first, size_type n);
     using _mov_ctor_fn = void (*)(
         void* src, size_type src_first, void* dst, size_type dst_first,
@@ -382,41 +306,112 @@ private:
 
     template <typename T>
     struct _kind {
-        static ATOM_CONSTEXPR_SINCE_CXX26 void*
-            allocate(const allocator_type& alloc, size_type n) {
+        static constexpr size_type _blocks(size_type capacity) noexcept
+        requires(contiguous_limit_of<T>() != 0)
+        {
+            constexpr auto limit = contiguous_limit_of<T>();
+            return capacity / limit + (capacity % limit != 0);
+        }
+
+        static ATOM_CONSTEXPR_SINCE_CXX26 void* allocate(
+            const allocator_type& alloc, void* old, size_type previous,
+            size_type capacity) {
+            constexpr auto limit = contiguous_limit_of<T>();
             if constexpr (std::is_empty_v<T>) {
                 return nullptr;
+            } else if constexpr (limit == 0) {
+                return _archetype::_allocate(
+                    _allocator_t<T>{ alloc }, capacity);
             } else {
-                return _archetype::_allocate(_allocator_t<T>{ alloc }, n);
+                const auto kept  = _blocks(previous);
+                const auto count = _blocks(capacity);
+                if (kept == count) {
+                    return old;
+                }
+                auto** blocks =
+                    _archetype::_allocate(_allocator_t<T*>{ alloc }, count);
+                if (kept != 0) {
+                    std::uninitialized_copy_n(
+                        static_cast<T**>(old), kept, blocks);
+                }
+                auto i     = kept;
+                auto guard = make_exception_guard([&]() noexcept {
+                    while (i > kept) {
+                        _archetype::_deallocate(
+                            _allocator_t<T>{ alloc }, blocks[--i], limit);
+                    }
+                    _archetype::_deallocate(
+                        _allocator_t<T*>{ alloc }, blocks, count);
+                });
+                for (; i < count; ++i) {
+                    std::construct_at(
+                        blocks + i,
+                        _archetype::_allocate(_allocator_t<T>{ alloc }, limit));
+                }
+                guard.dismiss();
+                return blocks;
             }
         }
 
+        /// @brief Retains the prefix shared with the other block table.
         static ATOM_CONSTEXPR_SINCE_CXX26 void deallocate(
-            const allocator_type& alloc, void* column, size_type n) noexcept {
+            const allocator_type& alloc, void* column, size_type capacity,
+            size_type retained) noexcept {
+            constexpr auto limit = contiguous_limit_of<T>();
             if constexpr (!std::is_empty_v<T>) {
-                _archetype::_deallocate(
-                    _allocator_t<T>{ alloc }, _archetype::_column<T>(column),
-                    n);
+                if constexpr (limit == 0) {
+                    _archetype::_deallocate(
+                        _allocator_t<T>{ alloc }, static_cast<T*>(column),
+                        capacity);
+                } else {
+                    auto** blocks    = static_cast<T**>(column);
+                    const auto count = _blocks(capacity);
+                    for (auto i = _blocks(retained); i < count; ++i) {
+                        _archetype::_deallocate(
+                            _allocator_t<T>{ alloc }, blocks[i], limit);
+                    }
+                    _archetype::_deallocate(
+                        _allocator_t<T*>{ alloc }, blocks, count);
+                }
             }
         }
 
-        static ATOM_CONSTEXPR_SINCE_CXX26 void construct(
-            void* column, size_type first,
-            size_type n) noexcept(std::is_nothrow_default_constructible_v<T>) {
+        static ATOM_CONSTEXPR_SINCE_CXX26 void move_construct(
+            void* src, size_type src_first, void* dst, size_type dst_first,
+            size_type n) {
             if constexpr (!std::is_empty_v<T>) {
-                std::uninitialized_value_construct_n(
-                    _archetype::_column<T>(column) + first, n);
+                auto* from = _archetype::_row<T>(src, src_first);
+                auto* to   = _archetype::_row<T>(dst, dst_first);
+                if constexpr (copies) {
+                    uninitialized_move_if_noexcept_n(from, n, to);
+                } else {
+                    ATOM_ASSERT(n == 1);
+                    std::construct_at(to, std::move_if_noexcept(*from));
+                }
             }
         }
+
+        /// @brief Only flat columns with potentially throwing moves need the
+        /// first pass.
+        static constexpr bool copies = !std::is_empty_v<T> &&
+                                       contiguous_limit_of<T>() == 0 &&
+                                       !trivially_relocatible<T> &&
+                                       !std::is_nothrow_move_constructible_v<T>;
 
         static ATOM_CONSTEXPR_SINCE_CXX26 void
-            move_construct(void* src, size_type src_first, void* dst, size_type dst_first, size_type n) noexcept(
-                std::is_nothrow_move_constructible_v<T> ||
-                std::is_nothrow_copy_constructible_v<T>) {
-            if constexpr (!std::is_empty_v<T>) {
-                uninitialized_move_if_noexcept_n(
-                    _archetype::_column<T>(src) + src_first, n,
-                    _archetype::_column<T>(dst) + dst_first);
+            relocate(void* src, void* dst, size_type n) noexcept {
+            if constexpr (
+                !std::is_empty_v<T> && contiguous_limit_of<T>() == 0) {
+                auto* from = static_cast<T*>(src);
+                auto* to   = static_cast<T*>(dst);
+                if constexpr (trivially_relocatible<T>) {
+                    if (!std::is_constant_evaluated()) {
+                        std::memcpy(dst, src, n * sizeof(T));
+                        return;
+                    }
+                }
+                std::uninitialized_move_n(from, n, to);
+                std::destroy_n(from, n);
             }
         }
 
@@ -424,15 +419,8 @@ private:
             void* column, size_type dst,
             size_type src) noexcept(std::is_nothrow_move_assignable_v<T>) {
             if constexpr (!std::is_empty_v<T>) {
-                auto* const base = _archetype::_column<T>(column);
-                base[dst]        = std::move(base[src]);
-            }
-        }
-
-        static ATOM_CONSTEXPR_SINCE_CXX26 void
-            destroy(void* column, size_type first, size_type n) noexcept {
-            if constexpr (!std::is_empty_v<T>) {
-                std::destroy_n(_archetype::_column<T>(column) + first, n);
+                *_archetype::_row<T>(column, dst) =
+                    std::move(*_archetype::_row<T>(column, src));
             }
         }
     };
@@ -445,9 +433,9 @@ private:
         static constexpr std::array<_hash_type, count> hashes{
             hash_of<Components>()...
         };
-        static constexpr std::array<type_traits, count> traits{
-            type_traits_of<Components>()...
-        };
+        static constexpr std::array<_relocate_fn, count> relocations{ (
+            _kind<Components>::copies ? nullptr
+                                      : &_kind<Components>::relocate)... };
         static constexpr std::array<_alloc_fn, count> allocs{
             &_kind<Components>::allocate...
         };
@@ -455,7 +443,7 @@ private:
             &_kind<Components>::deallocate...
         };
         static constexpr std::array<_ctor_fn, count> ctors{
-            &_kind<Components>::construct...
+            &_archetype::_construct<Components>...
         };
         static constexpr std::array<_mov_ctor_fn, count> mov_ctors{
             &_kind<Components>::move_construct...
@@ -464,7 +452,7 @@ private:
             &_kind<Components>::move_assign...
         };
         static constexpr std::array<_dtor_fn, count> dtors{
-            &_kind<Components>::destroy...
+            &_archetype::_destroy<Components>...
         };
     };
 
@@ -575,9 +563,10 @@ public:
     ATOM_ATTRS(ATOM_NODISCARD)
     constexpr auto hash_list() const noexcept -> std::span<const hash_t>;
 
-    /// @brief Column buffers, one per kind; null for empty components.
+    /// @brief Slots hold T* for flat columns, T** for blocks and null for tags.
     ATOM_ATTRS(ATOM_NODISCARD) constexpr void* const* data() const noexcept;
 
+    /// @brief Stable addresses of the slots in data(), in requested order.
     template <component... Components>
     ATOM_ATTRS(ATOM_NODISCARD)
     constexpr auto view_buffers() noexcept;
@@ -612,10 +601,10 @@ private:
     /// @brief Allocates the metadata of `count` kinds; columns are null.
     ATOM_CONSTEXPR_SINCE_CXX26 void _allocate_kinds(size_type count) {
         auto guard = make_allocate_guard<
-            _hash_type, type_traits, _alloc_fn, _dealloc_fn, _ctor_fn,
+            _hash_type, _relocate_fn, _alloc_fn, _dealloc_fn, _ctor_fn,
             _mov_ctor_fn, _mov_assign_fn, _dtor_fn, void*>(count, alloc_);
         apply_allocation(
-            guard, hash_list_, comp_traits_, allocs_, deallocs_, ctors_,
+            guard, hash_list_, relocations_, allocs_, deallocs_, ctors_,
             mov_ctors_, mov_assigns_, dtors_, storage_);
         kinds_ = count;
         for (size_type i = 0; i < count; ++i) {
@@ -626,7 +615,7 @@ private:
     template <typename Table>
     constexpr void _set_kind(size_type kind, size_type index) noexcept {
         std::construct_at(hash_list_ + kind, Table::hashes[index]);
-        std::construct_at(comp_traits_ + kind, Table::traits[index]);
+        std::construct_at(relocations_ + kind, Table::relocations[index]);
         std::construct_at(allocs_ + kind, Table::allocs[index]);
         std::construct_at(deallocs_ + kind, Table::deallocs[index]);
         std::construct_at(ctors_ + kind, Table::ctors[index]);
@@ -638,7 +627,7 @@ private:
     constexpr void _copy_kind(
         size_type kind, const archetype& that, size_type index) noexcept {
         std::construct_at(hash_list_ + kind, that.hash_list_[index]);
-        std::construct_at(comp_traits_ + kind, that.comp_traits_[index]);
+        std::construct_at(relocations_ + kind, that.relocations_[index]);
         std::construct_at(allocs_ + kind, that.allocs_[index]);
         std::construct_at(deallocs_ + kind, that.deallocs_[index]);
         std::construct_at(ctors_ + kind, that.ctors_[index]);
@@ -650,7 +639,7 @@ private:
     /// @brief Allocates a column of `capacity` rows for every kind.
     ATOM_CONSTEXPR_SINCE_CXX26 void _allocate_columns(size_type capacity) {
         for (size_type i = 0; i < kinds_; ++i) {
-            storage_[i] = allocs_[i](alloc_, capacity);
+            storage_[i] = allocs_[i](alloc_, nullptr, 0, capacity);
         }
     }
 
@@ -668,11 +657,11 @@ private:
 
         for (size_type i = 0; i < kinds_; ++i) {
             if (storage_[i] != nullptr) {
-                deallocs_[i](alloc_, storage_[i], capacity);
+                deallocs_[i](alloc_, storage_[i], capacity, 0);
             }
         }
         _deallocate_meta(hash_list_);
-        _deallocate_meta(comp_traits_);
+        _deallocate_meta(relocations_);
         _deallocate_meta(allocs_);
         _deallocate_meta(deallocs_);
         _deallocate_meta(ctors_);
@@ -705,25 +694,15 @@ private:
 
         if (index != last_index) {
             for (size_type i = 0; i < kinds_; ++i) {
-                // Empty components have no column, so the traits are not
-                // needed to skip them.
-                if (storage_[i] == nullptr) {
-                    continue;
-                }
-                // requires component move assignable
                 mov_assigns_[i](storage_[i], index, last_index);
-                dtors_[i](storage_[i], last_index, 1);
             }
 
             const auto last_entity     = index2entity_[last_index];
             index2entity_[index]       = last_entity;
             entity2index_[last_entity] = index;
-        } else {
-            for (size_type i = 0; i < kinds_; ++i) {
-                dtors_[i](storage_[i], index, 1);
-            }
         }
 
+        _destroy_prefix(kinds_, last_index);
         entity2index_.erase(entity);
         index2entity_.pop_back();
         --size_;
@@ -731,86 +710,75 @@ private:
 
     // relocation
 
-    /// @brief Typed relocation; `Components` must be this archetype's
-    /// kinds.
-    template <component... Components>
-    ATOM_CONSTEXPR_SINCE_CXX26 void _relocate_as(size_type capacity) {
-        _archetype::_relocate<Components...>(
-            alloc_, std::span<void*, sizeof...(Components)>{ storage_, kinds_ },
-            size_, capacity_, capacity);
+    /// @brief Prepare all allocations and throwing copies before committing.
+    template <typename Buffers, typename Operations>
+    ATOM_CONSTEXPR_SINCE_CXX26 void
+        _grow(Buffers& next, size_type capacity, const Operations& ops) {
+        const auto count = next.size();
+        size_type copied = 0;
+        auto guard       = make_exception_guard([&]() noexcept {
+            for (size_type i = 0; i < count; ++i) {
+                if (next[i] == nullptr || next[i] == storage_[i]) {
+                    continue;
+                }
+                if (i < copied && ops.relocations[i] == nullptr) {
+                    ops.dtors[i](next[i], 0, size_);
+                }
+                ops.deallocs[i](alloc_, next[i], capacity, capacity_);
+            }
+        });
+        for (size_type i = 0; i < count; ++i) {
+            next[i] = ops.allocs[i](alloc_, storage_[i], capacity_, capacity);
+        }
+        for (; copied < count; ++copied) {
+            if (ops.relocations[copied] == nullptr) {
+                ops.mov_ctors[copied](
+                    storage_[copied], 0, next[copied], 0, size_);
+            }
+        }
+        guard.dismiss();
+        for (size_type i = 0; i < count; ++i) {
+            if (next[i] == storage_[i]) {
+                continue;
+            }
+            if (ops.relocations[i] == nullptr) {
+                ops.dtors[i](storage_[i], 0, size_);
+            } else {
+                ops.relocations[i](storage_[i], next[i], size_);
+            }
+            ops.deallocs[i](alloc_, storage_[i], capacity_, capacity_);
+            storage_[i] = next[i];
+        }
         capacity_ = capacity;
     }
 
-    using _buffers_t = small_vector<void*, 64, _allocator_t<void*>>;
+    template <component... Components>
+    ATOM_CONSTEXPR_SINCE_CXX26 void _relocate_as(size_type capacity) {
+        using table = type_list_rebind_t<
+            _kind_table,
+            hash_list_t<type_list<std::remove_cvref_t<Components>...>>>;
+        std::array<void*, sizeof...(Components)> next{};
+        _grow(next, capacity, table{});
+    }
 
-    /**
-     * @brief Type-erased relocation for archetypes built at runtime.
-     *
-     * Strong guarantee, like the typed version: kinds that may throw are
-     * copied before any source is moved from.
-     */
     ATOM_CONSTEXPR_SINCE_CXX26 void _relocate(size_type capacity) {
         if (relocate_fn_ != nullptr) {
             relocate_fn_(this, capacity);
             return;
         }
 
-        // Kinds whose move may throw are copied, so they are relocated
-        // first, while every source is still intact.
-        auto copies = [this](size_type kind) noexcept {
-            const type_traits info = comp_traits_[kind];
-            return info.size != 0 && !info.is_trivially_relocatible &&
-                   !info.is_nothrow_move_constructible;
+        struct operations {
+            _alloc_fn* allocs;
+            _dealloc_fn* deallocs;
+            _relocate_fn* relocations;
+            _mov_ctor_fn* mov_ctors;
+            _dtor_fn* dtors;
         };
-
-        _buffers_t nbufs(kinds_, nullptr, _allocator_t<void*>{ alloc_ });
-        size_type copied = 0; // kinds [0, copied) have been processed
-        auto guard       = make_exception_guard([&]() noexcept {
-            for (size_type i = 0; i < kinds_; ++i) {
-                if (nbufs[i] == nullptr) {
-                    continue;
-                }
-                if (i < copied && copies(i)) {
-                    dtors_[i](nbufs[i], 0, size_);
-                }
-                deallocs_[i](alloc_, nbufs[i], capacity);
-            }
-        });
-
-        for (size_type i = 0; i < kinds_; ++i) {
-            nbufs[i] = allocs_[i](alloc_, capacity);
-        }
-        for (; copied < kinds_; ++copied) {
-            if (copies(copied)) {
-                mov_ctors_[copied](
-                    storage_[copied], 0, nbufs[copied], 0, size_);
-            }
-        }
-        guard.dismiss();
-
-        for (size_type i = 0; i < kinds_; ++i) {
-            const type_traits info = comp_traits_[i];
-            if (info.size == 0) {
-                continue;
-            }
-            if (copies(i)) {
-                dtors_[i](storage_[i], 0, size_);
-            } else if (info.is_trivially_relocatible) {
-                if ATOM_CONST_EVALUATED {
-                    mov_ctors_[i](storage_[i], 0, nbufs[i], 0, size_);
-                    dtors_[i](storage_[i], 0, size_);
-                } else {
-                    // Relocation ends the lifetime of the sources.
-                    std::memcpy(nbufs[i], storage_[i], info.size * size_);
-                }
-            } else {
-                mov_ctors_[i](storage_[i], 0, nbufs[i], 0, size_);
-                dtors_[i](storage_[i], 0, size_);
-            }
-            deallocs_[i](alloc_, storage_[i], capacity_);
-            storage_[i] = nbufs[i];
-        }
-        capacity_ = capacity;
+        small_vector<void*, 64, _allocator_t<void*>> next(
+            kinds_, nullptr, _allocator_t<void*>{ alloc_ });
+        _grow(
+            next, capacity,
+            operations{ allocs_, deallocs_, relocations_, mov_ctors_, dtors_ });
     }
 
     ATOM_CONSTEXPR_SINCE_CXX26 void _ensure_capacity_for_one() {
@@ -910,7 +878,7 @@ private:
         _construct_from_tuple(void* column, size_type index, Tup&& tuple) {
         if constexpr (!std::is_empty_v<Ty>) {
             std::construct_at(
-                _archetype::_column<Ty>(column) + index,
+                _archetype::_row<Ty>(column, index),
                 rmcvref_first<Ty>(std::forward<Tup>(tuple)));
         }
     }
@@ -953,12 +921,16 @@ private:
             ++constructed;
         }
 
-        target.entity2index_.try_emplace(entity, target_index);
-        target.index2entity_.push_back(entity);
+        target._stage_entity(entity);
         ++target.size_;
 
         guard.dismiss();
+        auto target_guard =
+            make_exception_guard([&target, target_index]() noexcept {
+                target._rollback_appended(target_index);
+            });
         _erase_known_index(entity, source_index);
+        target_guard.dismiss();
     }
 
     // emplace one
@@ -1037,29 +1009,13 @@ private:
     // emplace<...>(range);
 
     template <
-        std::size_t Index, typename TypeList,
-        typename Ty = type_list_element_t<Index, TypeList>>
-    ATOM_CONSTEXPR_SINCE_CXX26 void
-        _emplace_n_noexcept(size_type count) noexcept {
-        if constexpr (!std::is_empty_v<Ty>) {
-            std::uninitialized_value_construct_n(
-                _archetype::_column<Ty>(storage_[Index]) + size_, count);
-        }
-    }
-
-    template <
         compatible_range<entity_t> Rng, component... Components,
         typename BindEntity, typename UnbindEntity>
-    requires(std::is_nothrow_default_constructible_v<Components> && ...)
-    ATOM_CONSTEXPR_SINCE_CXX26 auto _emplace_with_entity_binding(
-        Rng&& range, size_type append,
-        [[maybe_unused]] const type_list<Components...> tl,
+    ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_with_entity_binding(
+        Rng&& range, size_type append, type_list<Components...>,
         BindEntity&& bind_entity, UnbindEntity&& unbind_entity) {
-
         const auto currsize = size_;
         auto index          = currsize;
-        index2entity_.reserve(currsize + append);
-        entity2index_.reserve(currsize + append);
         auto guard =
             make_exception_guard([this, currsize, &unbind_entity]() noexcept {
                 _rollback_staged_entities(currsize, unbind_entity);
@@ -1070,53 +1026,19 @@ private:
             bind_entity(entity);
         }
 
-        // noexcept part
-        [this, append]<std::size_t... Is>(std::index_sequence<Is...>) {
-            (_emplace_n_noexcept<Is, type_list<Components...>>(append), ...);
-        }(std::index_sequence_for<Components...>());
-        guard.dismiss();
-    }
-
-    template <
-        compatible_range<entity_t> Rng, component... Components,
-        typename BindEntity, typename UnbindEntity>
-    requires(!(std::is_nothrow_default_constructible_v<Components> && ...))
-    ATOM_CONSTEXPR_SINCE_CXX26 auto _emplace_with_entity_binding(
-        Rng&& range, size_type append,
-        [[maybe_unused]] const type_list<Components...> tl,
-        BindEntity&& bind_entity, UnbindEntity&& unbind_entity) {
-
-        const auto currsize = size_;
-        auto index          = currsize;
-        index2entity_.reserve(currsize + append);
-        entity2index_.reserve(currsize + append);
-        auto guard =
-            make_exception_guard([this, currsize, &unbind_entity]() noexcept {
-                _rollback_staged_entities(currsize, unbind_entity);
-            });
-        for (entity_t entity : range) {
-            entity2index_.try_emplace(entity, index++);
-            index2entity_.push_back(entity);
-            bind_entity(entity);
-        }
-
-        using clist        = type_list<Components...>;
-        using isequence    = std::index_sequence_for<Components...>;
+        constexpr bool nothrow =
+            (std::is_nothrow_default_constructible_v<Components> && ...);
         size_type finished = 0;
-        auto clean         = [this, &finished, currsize, append]() noexcept {
-            [this, &finished, currsize,
-             append]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (_clean_for_emplace_n<Is, clist>(finished, currsize, append),
-                 ...);
-            }(isequence());
-        };
-        auto emplace_guard = make_exception_guard(clean);
-        [this, &finished,
-         append]<std::size_t... Is>(std::index_sequence<Is...>) {
-            (_emplace_n<Is, clist>(finished, append), ...);
-        }(isequence());
-        emplace_guard.dismiss();
-
+        auto rollback      = make_exception_guard<nothrow>([&]() noexcept {
+            for (size_type i = 0; i < finished; ++i) {
+                dtors_[i](storage_[i], currsize, append);
+            }
+        });
+        ((_archetype::_construct<Components>(
+              storage_[finished], currsize, append),
+          ++finished),
+         ...);
+        rollback.dismiss();
         guard.dismiss();
     }
 
@@ -1175,34 +1097,6 @@ private:
         };
         _emplace_with_entity_binding(
             std::forward<Rng>(range), tl, ignore_entity, ignore_entity);
-    }
-
-    template <
-        std::size_t Index, typename TypeList,
-        typename Ty = type_list_element_t<Index, TypeList>>
-    ATOM_CONSTEXPR_SINCE_CXX26 void _clean_for_emplace_n(
-        size_type finished, size_type original_size, size_type count) noexcept {
-        if constexpr (!std::is_empty_v<Ty>) {
-            if (Index < finished) {
-                std::destroy_n(
-                    _archetype::_column<Ty>(storage_[Index]) + original_size,
-                    count);
-            }
-        }
-    }
-
-    template <
-        std::size_t Index, typename TypeList,
-        typename Ty = type_list_element_t<Index, TypeList>>
-    ATOM_CONSTEXPR_SINCE_CXX26 void
-        _emplace_n(size_type& finished, size_type size_appending) {
-        if constexpr (!std::is_empty_v<Ty>) {
-            std::uninitialized_value_construct_n(
-                _archetype::_column<Ty>(storage_[Index]) + size_,
-                size_appending);
-        }
-
-        ++finished;
     }
 
     // emplace(...);
@@ -1323,22 +1217,6 @@ private:
 
     template <component... Components>
     ATOM_ATTRS(ATOM_NODISCARD)
-    ATOM_CONSTEXPR_SINCE_CXX26 auto _get()
-        -> std::tuple<std::remove_cvref_t<Components>*...> {
-        using tlist     = type_list<std::remove_cvref_t<Components>...>;
-        using hash_list = hash_list_t<tlist>;
-        const auto kind = _kind_indices(hash_list{});
-        using isequence = hash_sequence_t<tlist>;
-        using vlist     = value_list_from_t<isequence>;
-        return [this, &kind]<std::size_t... Is>(std::index_sequence<Is...>) {
-            return std::make_tuple(
-                _archetype::_column<std::remove_cvref_t<Components>>(
-                    storage_[kind[value_list_element_v<Is, vlist>]])...);
-        }(std::index_sequence_for<Components...>());
-    }
-
-    template <component... Components>
-    ATOM_ATTRS(ATOM_NODISCARD)
     constexpr auto _get_buffers() noexcept {
         using tlist     = type_list<std::remove_cvref_t<Components>...>;
         using hash_list = hash_list_t<tlist>;
@@ -1363,7 +1241,7 @@ private:
     ATOM_NO_UNIQUE_ADDR allocator_type alloc_;
     // Per-kind metadata, `kinds_` entries each, sorted by hash.
     _hash_type* hash_list_       = nullptr;
-    type_traits* comp_traits_    = nullptr;
+    _relocate_fn* relocations_   = nullptr;
     _alloc_fn* allocs_           = nullptr;
     _dealloc_fn* deallocs_       = nullptr;
     _ctor_fn* ctors_             = nullptr;
@@ -1506,7 +1384,7 @@ ATOM_CONSTEXPR_SINCE_CXX20
     archetype<Alloc>::archetype(archetype&& that) noexcept
     : relocate_fn_(that.relocate_fn_), alloc_(that.alloc_),
       hash_list_(std::exchange(that.hash_list_, nullptr)),
-      comp_traits_(std::exchange(that.comp_traits_, nullptr)),
+      relocations_(std::exchange(that.relocations_, nullptr)),
       allocs_(std::exchange(that.allocs_, nullptr)),
       deallocs_(std::exchange(that.deallocs_, nullptr)),
       ctors_(std::exchange(that.ctors_, nullptr)),
@@ -1612,12 +1490,13 @@ ATOM_ATTRS(ATOM_NODISCARD)
 ATOM_CONSTEXPR_SINCE_CXX26 auto archetype<Alloc>::at(entity_t entity)
     -> std::tuple<Components...> {
     const auto index = entity2index_.at(entity);
-    auto storage     = _get<Components...>();
     return std::apply(
-        [index](auto*... ptrs) -> std::tuple<Components...> {
-            return std::tuple<Components...>(ptrs[index]...);
+        [index](auto... slots) -> std::tuple<Components...> {
+            return std::tuple<Components...>(
+                *_archetype::_row<std::remove_cvref_t<Components>>(
+                    *slots, index)...);
         },
-        storage);
+        _get_buffers<Components...>());
 }
 
 template <unfancy_byte_allocator Alloc>

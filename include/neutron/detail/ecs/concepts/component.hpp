@@ -1,7 +1,10 @@
 // IWYU pragma: private, include <neutron/ecs.hpp>
 #pragma once
 #ifndef ATOM_BUILDING_MODULE
+    #include <bit>
     #include <concepts>
+    #include <cstddef>
+    #include <type_traits>
 #endif
 #include "neutron/detail/ecs/concepts/bundle.hpp"
 #include "neutron/detail/metafn/requires.hpp"
@@ -55,5 +58,23 @@ concept component_like =
     (bundled<Ty> && type_list_requires_recurse<
                         internal::_is_component, Ty, internal::_is_bundle,
                         std::remove_cvref_t>::value);
+
+/// @brief Specialize with a row count per block, or zero for a flat column.
+ATOM_EXPORT template <component Ty>
+struct contiguous_limit;
+
+ATOM_EXPORT template <component Ty>
+consteval std::size_t contiguous_limit_of() noexcept {
+    using type = std::remove_cvref_t<Ty>;
+    if constexpr (requires { contiguous_limit<type>::value; }) {
+        constexpr std::size_t value{ contiguous_limit<type>::value };
+        static_assert(
+            value == 0 || std::has_single_bit(value),
+            "contiguous_limit must be zero or a power of two");
+        return value;
+    } else {
+        return gpu_component<type> ? 4096 : 0;
+    }
+}
 
 } // namespace neutron

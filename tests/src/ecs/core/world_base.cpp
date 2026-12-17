@@ -1,5 +1,6 @@
 // With modules, an implementation unit of neutron that imports std, see
 // `internal_tests`.
+#include "neutron/detail/utility/macros.hpp"
 #ifndef ATOM_USES_MODULES
     #include <array>
     #include <cstddef>
@@ -45,6 +46,24 @@ struct ThrowOnDefault {
     ThrowOnDefault(ThrowOnDefault&&) noexcept                    = default;
     auto operator=(const ThrowOnDefault&) -> ThrowOnDefault&     = default;
     auto operator=(ThrowOnDefault&&) noexcept -> ThrowOnDefault& = default;
+};
+
+struct RetryComponent {
+    using component_concept = neutron::component_tag;
+    static inline bool fail = false;
+    int value{ 42 };
+
+    RetryComponent() {
+        if (fail) {
+            throw std::runtime_error("construction failed");
+        }
+    }
+
+    RetryComponent(const RetryComponent& other) : RetryComponent() {
+        value = other.value;
+    }
+    RetryComponent(RetryComponent&&) noexcept            = default;
+    RetryComponent& operator=(RetryComponent&&) noexcept = default;
 };
 
 void require_position_only(
@@ -311,6 +330,53 @@ void test_spawn_n_rolls_back_archetype_slots_on_exception() {
     }
 }
 
+void test_failed_archetype_creation_updates_cached_queries() {
+    using query_type = query<with<const RetryComponent&>>;
+    auto check       = [](auto spawn, std::size_t expected) {
+        basic_world<world_descriptor_t<>> world;
+        query_type::cached_querior_type querior{ world };
+        RetryComponent::fail = true;
+        bool thrown          = false;
+        ATOM_TRY { spawn(world); }
+        ATOM_CATCH(const std::runtime_error&) { thrown = true; }
+        require(thrown);
+        querior.sync(world);
+
+        RetryComponent::fail = false;
+        spawn(world);
+        querior.sync(world);
+        std::size_t seen = 0;
+        for (auto [entity, component] :
+             query_type{ querior }.get_with_entity()) {
+            require(world.is_alive(entity));
+            require(component.value == 42);
+            ++seen;
+        }
+        require(seen == expected);
+    };
+    const RetryComponent value;
+    check(
+        [](auto& world) {
+            world.template spawn<RetryComponent>();
+        },
+        1);
+    check(
+        [](auto& world) {
+            world.template spawn_n<RetryComponent>(3);
+        },
+        3);
+    check(
+        [&](auto& world) {
+            world.spawn(value);
+        },
+        1);
+    check(
+        [&](auto& world) {
+            world.spawn_n(3, value);
+        },
+        3);
+}
+
 void test_kill_range_kills_every_entity() {
     basic_world<world_descriptor_t<>> world;
     auto entities = world.spawn_n(3, Position{ 1, 2 }, Velocity{ 3, 4 }, Tag{});
@@ -426,6 +492,7 @@ extern "C++" int main() {
     test_spawn_n_with_default_components();
     test_spawn_n_with_component_values();
     test_spawn_n_rolls_back_archetype_slots_on_exception();
+    test_failed_archetype_creation_updates_cached_queries();
     test_kill_range_kills_every_entity();
     test_spawn_n_mixed_reuse_and_append();
     test_is_alive_tracks_generation();

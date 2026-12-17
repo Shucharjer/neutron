@@ -135,7 +135,7 @@ requires requires {
 }
 struct system_traits_impl<system_spec<Fn, Requirements...>> :
     system_parameters<typename system_spec<Fn, Requirements...>::arg_list> {
-    using arg_list = typename system_spec<Fn, Requirements...>::arg_list;
+    using arg_list = system_spec<Fn, Requirements...>::arg_list;
     using require_list =
         type_list<std::remove_cvref_t<decltype(Requirements)>...>;
 

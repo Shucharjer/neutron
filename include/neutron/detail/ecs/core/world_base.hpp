@@ -447,6 +447,18 @@ public:
 
 private:
     template <component... Components>
+    constexpr auto _ensure_archetype() -> archetype& {
+        constexpr auto hash = make_array_hash<type_list<Components...>>();
+        auto [it, inserted] =
+            archetypes_.try_emplace(hash, spread_type<Components...>);
+        if (inserted) [[unlikely]] {
+            /// The archetype is visible even if row construction later fails.
+            ++version_;
+        }
+        return it->second;
+    }
+
+    template <component... Components>
     constexpr void _emplace_new_entity(entity_t entity);
     template <component... Components>
     constexpr void _emplace_new_entity(entity_t entity, Components&&...);
@@ -485,54 +497,23 @@ constexpr auto world_base<Alloc>::spawn_n(size_type n) {
 template <unfancy_allocator Alloc>
 template <component... Components>
 constexpr void world_base<Alloc>::_emplace_new_entity(entity_t entity) {
-    using namespace neutron;
-    using list                   = type_list<Components...>;
-    constexpr std::uint64_t hash = make_array_hash<list>();
-
-    const auto index = _get_index(entity);
-    auto& slot       = _entity_slot(index);
-    auto iter        = archetypes_.find(hash);
-    if (iter != archetypes_.end()) {
-        iter->second.template emplace<Components...>(entity);
-        slot.second = &iter->second;
-    } else {
-        auto [iter, _] = archetypes_.try_emplace(
-            hash, archetype{ spread_type<Components...> });
-        iter->second.template emplace<Components...>(entity);
-        slot.second = &iter->second;
-        ++version_;
-    }
+    auto& target = _ensure_archetype<Components...>();
+    target.template emplace<Components...>(entity);
+    _entity_slot(_get_index(entity)).second = &target;
 }
 
 template <unfancy_allocator Alloc>
 template <component... Components, compatible_range<entity_t> Rng>
 constexpr void world_base<Alloc>::_emplace_new_entities(Rng& range) {
-    using namespace neutron;
-    using list                   = type_list<Components...>;
-    constexpr std::uint64_t hash = make_array_hash<list>();
-
-    auto bind_archetype = [this](archetype* target_archetype) noexcept {
-        return [this, target_archetype](entity_t entity) noexcept {
-            _entity_slot(_get_index(entity)).second = target_archetype;
-        };
+    auto& target = _ensure_archetype<Components...>();
+    auto bind    = [this, &target](entity_t entity) noexcept {
+        _entity_slot(_get_index(entity)).second = &target;
     };
-    auto reset_archetype = [this](entity_t entity) noexcept {
+    auto unbind = [this](entity_t entity) noexcept {
         _entity_slot(_get_index(entity)).second = nullptr;
     };
-
-    auto iter = archetypes_.find(hash);
-    if (iter != archetypes_.end()) {
-        auto on_append = bind_archetype(&iter->second);
-        iter->second.template _emplace_with_entity_binding<Components...>(
-            range, on_append, reset_archetype);
-    } else {
-        auto [created, _] = archetypes_.try_emplace(
-            hash, archetype{ spread_type<Components...> });
-        auto on_append = bind_archetype(&created->second);
-        created->second.template _emplace_with_entity_binding<Components...>(
-            range, on_append, reset_archetype);
-        ++version_;
-    }
+    target.template _emplace_with_entity_binding<Components...>(
+        range, bind, unbind);
 }
 
 template <unfancy_allocator Alloc>
@@ -559,57 +540,24 @@ template <unfancy_allocator Alloc>
 template <component... Components>
 constexpr void world_base<Alloc>::_emplace_new_entity(
     entity_t entity, Components&&... components) {
-    using namespace neutron;
-    using list = type_list<std::remove_cvref_t<Components>...>;
-    constexpr std::uint64_t hash = make_array_hash<list>();
-
-    const auto index = _get_index(entity);
-    auto& slot       = _entity_slot(index);
-    auto iter        = archetypes_.find(hash);
-    if (iter != archetypes_.end()) [[likely]] {
-        iter->second.emplace(entity, std::forward<Components>(components)...);
-        slot.second = &iter->second;
-    } else [[unlikely]] {
-        auto [iter, _] = archetypes_.try_emplace(
-            hash, archetype{ spread_type<std::remove_cvref_t<Components>...> });
-        iter->second.emplace(entity, std::forward<Components>(components)...);
-        slot.second = &iter->second;
-        ++version_;
-    }
+    auto& target = _ensure_archetype<std::remove_cvref_t<Components>...>();
+    target.emplace(entity, std::forward<Components>(components)...);
+    _entity_slot(_get_index(entity)).second = &target;
 }
 
 template <unfancy_allocator Alloc>
 template <component... Components, compatible_range<entity_t> Rng>
 constexpr void world_base<Alloc>::_emplace_new_entities(
     Rng& range, Components&&... components) {
-    using namespace neutron;
-    using list = type_list<std::remove_cvref_t<Components>...>;
-    constexpr std::uint64_t hash = make_array_hash<list>();
-
-    auto bind_archetype = [this](archetype* target_archetype) noexcept {
-        return [this, target_archetype](entity_t entity) noexcept {
-            _entity_slot(_get_index(entity)).second = target_archetype;
-        };
+    auto& target = _ensure_archetype<std::remove_cvref_t<Components>...>();
+    auto bind    = [this, &target](entity_t entity) noexcept {
+        _entity_slot(_get_index(entity)).second = &target;
     };
-    auto reset_archetype = [this](entity_t entity) noexcept {
+    auto unbind = [this](entity_t entity) noexcept {
         _entity_slot(_get_index(entity)).second = nullptr;
     };
-
-    auto iter = archetypes_.find(hash);
-    if (iter != archetypes_.end()) [[likely]] {
-        auto on_append = bind_archetype(&iter->second);
-        iter->second._emplace_with_entity_binding(
-            range, on_append, reset_archetype,
-            std::forward<Components>(components)...);
-    } else [[unlikely]] {
-        auto [created, _] = archetypes_.try_emplace(
-            hash, archetype{ spread_type<std::remove_cvref_t<Components>...> });
-        auto on_append = bind_archetype(&created->second);
-        created->second._emplace_with_entity_binding(
-            range, on_append, reset_archetype,
-            std::forward<Components>(components)...);
-        ++version_;
-    }
+    target._emplace_with_entity_binding(
+        range, bind, unbind, std::forward<Components>(components)...);
 }
 
 template <unfancy_allocator Alloc>
@@ -848,19 +796,7 @@ constexpr void world_base<Alloc>::reserve(size_type n) {
 template <unfancy_allocator Alloc>
 template <component... Components>
 constexpr void world_base<Alloc>::reserve(size_type n) {
-    using namespace neutron;
-    using list          = type_list<Components...>;
-    constexpr auto hash = make_array_hash<list>();
-
-    if (auto iter = archetypes_.find(hash); iter != archetypes_.end()) {
-        iter->second.reserve(n);
-    } else {
-        auto [it, succ] =
-            archetypes_.emplace(hash, archetype{ spread_type<Components...> });
-        it->second.reserve(n);
-        ++version_;
-    }
-
+    _ensure_archetype<Components...>().reserve(n);
     _reserve_entities(n);
 }
 

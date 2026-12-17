@@ -3,18 +3,24 @@
 #include "neutron/detail/ecs/fwd.hpp"
 
 #ifndef ATOM_BUILDING_MODULE
+    #include <algorithm>
+    #include <array>
+    #include <compare>
     #include <cstddef>
+    #include <iterator>
     #include <memory>
     #include <ranges>
     #include <span>
     #include <tuple>
     #include <type_traits>
+    #include <utility>
 #endif
 #include "neutron/detail/concepts/nonempty.hpp"
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/core/querior.hpp"
 #include "neutron/detail/metafn/cat.hpp"
 #include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/metafn/export.hpp"
 #include "neutron/detail/metafn/expose.hpp"
 #include "neutron/detail/metafn/filter.hpp"
@@ -150,279 +156,201 @@ struct _is_empty_query_tuple<_query::query_tuple<Sys>> : std::true_type {};
 
 } // namespace internal
 
-template <component... Components>
-struct _view_base {
-    _view_base(const slice<std::remove_cvref_t<Components>...>& slice) noexcept
-        : size(slice.size()) {
-        [this, &slice]<std::size_t... Is>(std::index_sequence<Is...>) {
-            const auto& buffers = slice.buffers();
-            bufs = tuple_t{ static_cast<std::remove_cvref_t<Components>*>(
-                *std::get<Is>(buffers))... };
-        }(std::index_sequence_for<Components...>());
-    }
-    using tuple_t = std::tuple<std::remove_cvref_t<Components>*...>;
-
-    std::size_t size;
-    tuple_t bufs;
-};
-
-ATOM_EXPORT template <component... Components>
-class view : private _view_base<Components...> {
-    using _base = _view_base<Components...>;
-    using typename _base::tuple_t;
+template <bool WithEntity, component... Components>
+class _view_base {
+    struct _no_entities {};
+    using _entities =
+        std::conditional_t<WithEntity, const entity_t*, _no_entities>;
+    using _slice = slice<std::remove_cvref_t<Components>...>;
 
 public:
-    using value_type = std::tuple<Components...>;
-
-    view(const slice<std::remove_cvref_t<Components>...>& slice) noexcept
-        : _view_base<Components...>(slice) {}
+    using value_type = std::conditional_t<
+        WithEntity, std::tuple<entity_t, Components...>,
+        std::tuple<Components...>>;
 
     class iterator {
-        friend class view;
-        iterator(const tuple_t& comps) noexcept : comps_(comps) {}
+        friend class _view_base;
+
+        explicit iterator(const _slice& rows) noexcept {
+            if constexpr (WithEntity) {
+                entities_ = rows.entities();
+            }
+            for (std::size_t i = 0; i < columns_.size(); ++i) {
+                columns_[i] = *rows.buffers()[i];
+            }
+        }
 
     public:
-        using value_type       = std::tuple<Components...>;
+        using value_type       = typename _view_base::value_type;
         using reference_type   = value_type;
         using size_type        = std::size_t;
         using difference_type  = std::ptrdiff_t;
-        using iterator_concept = std::contiguous_iterator_tag;
-
-        constexpr auto operator*() const noexcept -> std::tuple<Components...> {
-            return std::apply(
-                [](auto*... comp) {
-                    return std::tuple<Components...>((*comp)...);
-                },
-                comps_);
-        }
-
-        constexpr auto operator++() noexcept -> iterator& {
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (++std::get<Is>(comps_), ...);
-            }(std::index_sequence_for<Components...>());
-            return *this;
-        }
-
-        constexpr auto operator++(int) noexcept -> iterator {
-            iterator temp = *this;
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (++std::get<Is>(comps_), ...);
-            }(std::index_sequence_for<Components...>());
-            return temp;
-        }
-
-        constexpr std::strong_ordering
-            operator<=>(const iterator& that) const noexcept {
-            return std::get<0>(comps_) <=> std::get<0>(that.comps_);
-        }
-
-        constexpr bool operator==(const iterator& that) const noexcept {
-            return std::get<0>(comps_) == std::get<0>(that.comps_);
-        }
-
-        constexpr bool operator!=(const iterator& that) const noexcept {
-            return std::get<0>(comps_) != std::get<0>(that.comps_);
-        }
-
-        constexpr auto operator--() noexcept -> iterator& {
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (--std::get<Is>(comps_), ...);
-            }(std::index_sequence_for<Components...>());
-            return *this;
-        }
-
-        constexpr auto operator--(int) noexcept -> iterator {
-            iterator temp = *this;
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (--std::get<Is>(comps_), ...);
-            }(std::index_sequence_for<Components...>());
-            return temp;
-        }
-
-        constexpr auto operator+=(std::ptrdiff_t diff) noexcept -> iterator& {
-            [this, diff]<std::size_t... Is>(std::index_sequence<Is...>) {
-                ((std::get<Is>(comps_) += diff), ...);
-            }(std::index_sequence_for<Components...>());
-            return *this;
-        }
-
-        constexpr auto operator+(std::ptrdiff_t diff) const noexcept
-            -> iterator {
-            iterator temp = *this;
-            temp += diff;
-            return temp;
-        }
-
-        constexpr auto operator-=(std::ptrdiff_t diff) noexcept -> iterator& {
-            [this, diff]<std::size_t... Is>(std::index_sequence<Is...>) {
-                ((std::get<Is>(comps_) -= diff), ...);
-            }(std::index_sequence_for<Components...>());
-            return *this;
-        }
-
-        constexpr auto operator-(std::ptrdiff_t diff) noexcept -> iterator {
-            iterator temp = *this;
-            temp -= diff;
-            return temp;
-        }
-
-        constexpr std::ptrdiff_t
-            operator-(const iterator& that) const noexcept {
-            return std::get<0>(comps_) - std::get<0>(that.comps_);
-        }
+        using iterator_concept = std::random_access_iterator_tag;
 
         constexpr iterator() noexcept = default;
 
-    private:
-        tuple_t comps_;
-    };
-
-    iterator begin() const noexcept { return iterator{ _base::bufs }; }
-
-    iterator end() const noexcept {
-        tuple_t comps = _base::bufs;
-        [this, &comps]<std::size_t... Is>(std::index_sequence<Is...>) {
-            ((std::get<Is>(comps) += this->size), ...);
-        }(std::index_sequence_for<Components...>());
-        return iterator{ comps };
-    }
-};
-
-ATOM_EXPORT template <component... Components>
-class eview : private _view_base<Components...> {
-    using _base = _view_base<Components...>;
-    using typename _base::tuple_t;
-
-public:
-    using value_type = std::tuple<entity_t, Components...>;
-
-    eview(const slice<std::remove_cvref_t<Components>...>& slice) noexcept
-        : _view_base<Components...>(slice), entities_(slice.entities()) {}
-
-    class iterator {
-        friend class eview;
-        iterator(const entity_t* entity, const tuple_t& comps) noexcept
-            : entity_(entity), comps_(comps) {}
-
-    public:
-        using value_type       = std::tuple<entity_t, Components...>;
-        using reference_type   = value_type;
-        using size_type        = std::size_t;
-        using difference_type  = std::ptrdiff_t;
-        using iterator_concept = std::contiguous_iterator_tag;
-
-        constexpr auto operator*() const noexcept
-            -> std::tuple<entity_t, Components...> {
-            return std::apply(
-                [this](auto*... comp) {
-                    return std::tuple<entity_t, Components...>(
-                        *entity_, (*comp)...);
-                },
-                comps_);
-        }
-
-        constexpr auto operator++() noexcept -> iterator& {
-            ++entity_; // NOLINT
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (++std::get<Is>(comps_), ...);
+        ATOM_CONSTEXPR_SINCE_CXX26 auto operator*() const noexcept(
+            (std::is_nothrow_constructible_v<
+                 Components, std::remove_cvref_t<Components>&> &&
+             ...)) -> value_type {
+            return [this]<std::size_t... Is>(std::index_sequence<Is...>) {
+                const auto row = static_cast<size_type>(row_);
+                if constexpr (WithEntity) {
+                    return value_type(
+                        entities_[row],
+                        *_archetype::_row<std::remove_cvref_t<Components>>(
+                            columns_[Is], row)...);
+                } else {
+                    return value_type(
+                        *_archetype::_row<std::remove_cvref_t<Components>>(
+                            columns_[Is], row)...);
+                }
             }(std::index_sequence_for<Components...>());
-            return *this;
         }
+
+        ATOM_CONSTEXPR_SINCE_CXX26 value_type
+            operator[](difference_type n) const noexcept(noexcept(**this)) {
+            return *(*this + n);
+        }
+
+        constexpr auto operator++() noexcept -> iterator& { return *this += 1; }
+        constexpr auto operator--() noexcept -> iterator& { return *this -= 1; }
 
         constexpr auto operator++(int) noexcept -> iterator {
-            iterator temp = *this;
-            ++entity_; // NOLINT
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (++std::get<Is>(comps_), ...);
-            }(std::index_sequence_for<Components...>());
-            return temp;
-        }
-
-        constexpr std::strong_ordering
-            operator<=>(const iterator& that) const noexcept {
-            return entity_ <=> that.entity_;
-        }
-
-        constexpr bool operator==(const iterator& that) const noexcept {
-            return entity_ == that.entity_;
-        }
-
-        constexpr bool operator!=(const iterator& that) const noexcept {
-            return entity_ != that.entity_;
-        }
-
-        constexpr auto operator--() noexcept -> iterator& {
-            --entity_; // NOLINT
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (--std::get<Is>(comps_), ...);
-            }(std::index_sequence_for<Components...>());
-            return *this;
+            auto old = *this;
+            ++*this;
+            return old;
         }
 
         constexpr auto operator--(int) noexcept -> iterator {
-            iterator temp = *this;
-            --entity_; // NOLINT
-            [this]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (--std::get<Is>(comps_), ...);
-            }(std::index_sequence_for<Components...>());
-            return temp;
+            auto old = *this;
+            --*this;
+            return old;
         }
 
-        constexpr auto operator+=(std::ptrdiff_t diff) noexcept -> iterator& {
-            entity_ += diff; // NOLINT
-            [this, diff]<std::size_t... Is>(std::index_sequence<Is...>) {
-                ((std::get<Is>(comps_) += diff), ...);
-            }(std::index_sequence_for<Components...>());
+        constexpr auto operator+=(difference_type n) noexcept -> iterator& {
+            row_ += n;
             return *this;
         }
 
-        constexpr auto operator+(std::ptrdiff_t diff) const noexcept
-            -> iterator {
-            iterator temp = *this;
-            temp += diff;
-            return temp;
-        }
-
-        constexpr auto operator-=(std::ptrdiff_t diff) noexcept -> iterator& {
-            entity_ -= diff; // NOLINT
-            [this, diff]<std::size_t... Is>(std::index_sequence<Is...>) {
-                ((std::get<Is>(comps_) -= diff), ...);
-            }(std::index_sequence_for<Components...>());
+        constexpr auto operator-=(difference_type n) noexcept -> iterator& {
+            row_ -= n;
             return *this;
         }
 
-        constexpr auto operator-(std::ptrdiff_t diff) noexcept -> iterator {
-            iterator temp = *this;
-            temp -= diff;
-            return temp;
+        friend constexpr iterator
+            operator+(iterator it, difference_type n) noexcept {
+            return it += n;
         }
 
-        constexpr std::ptrdiff_t
+        friend constexpr iterator
+            operator+(difference_type n, iterator it) noexcept {
+            return it += n;
+        }
+
+        friend constexpr iterator
+            operator-(iterator it, difference_type n) noexcept {
+            return it -= n;
+        }
+
+        constexpr difference_type
             operator-(const iterator& that) const noexcept {
-            return entity_ - that.entity_;
+            return row_ - that.row_;
         }
 
-        iterator() noexcept = default;
+        constexpr auto operator<=>(const iterator& that) const noexcept {
+            return row_ <=> that.row_;
+        }
+
+        constexpr bool operator==(const iterator& that) const noexcept {
+            return row_ == that.row_;
+        }
 
     private:
-        const entity_t* entity_{};
-        tuple_t comps_;
+        ATOM_NO_UNIQUE_ADDR _entities entities_{};
+        std::array<void*, sizeof...(Components)> columns_{};
+        difference_type row_{};
     };
 
-    iterator begin() const noexcept {
-        return iterator{ entities_, this->bufs };
+    _view_base(const _slice& rows) noexcept
+        : first_(rows), size_(static_cast<std::ptrdiff_t>(rows.size())) {}
+
+    iterator begin() const noexcept { return first_; }
+    iterator end() const noexcept { return first_ + size_; }
+
+private:
+    iterator first_;
+    std::ptrdiff_t size_;
+};
+
+ATOM_EXPORT template <component... Components>
+class view : public _view_base<false, Components...> {
+public:
+    using _view_base<false, Components...>::_view_base;
+};
+
+ATOM_EXPORT template <component... Components>
+class eview : public _view_base<true, Components...> {
+public:
+    using _view_base<true, Components...>::_view_base;
+};
+
+/**
+ * @brief Access-controlled component buffers selected by a query.
+ */
+ATOM_EXPORT template <component... Components>
+class query_slice {
+    using storage_slice  = slice<std::remove_cvref_t<Components>...>;
+    using component_list = type_list<Components...>;
+
+    template <typename T>
+    using element_type = std::conditional_t<
+        request_accessibility<T>::ability == accessibility::write,
+        std::remove_cvref_t<T>, const std::remove_cvref_t<T>>;
+
+public:
+    using size_type = std::size_t;
+
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr size_type size() const noexcept { return slice_.size(); }
+
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto entities() const noexcept -> std::span<const entity_t> {
+        return { slice_.entities(), size() };
     }
 
-    iterator end() const noexcept {
-        tuple_t comps = _base::bufs;
-        [this, &comps]<std::size_t... Is>(std::index_sequence<Is...>) {
-            ((std::get<Is>(comps) += this->size), ...);
-        }(std::index_sequence_for<Components...>());
-        return iterator{ entities_ + this->size, comps };
+    /// @brief The longest contiguous part of one column starting at row.
+    template <std::size_t Index>
+    requires(Index < sizeof...(Components))
+    ATOM_ATTRS(ATOM_NODISCARD)
+    ATOM_CONSTEXPR_SINCE_CXX26 auto chunk(size_type row = 0) const noexcept
+        -> std::span<element_type<type_list_element_t<Index, component_list>>> {
+        return slice_.template chunk<Index>(row);
+    }
+
+    /**
+     * @brief Returns equally sized, permission-checked column spans.
+     *
+     * The spans cover rows starting at `row` up to the next block boundary.
+     * They borrow archetype storage and become stale after structural changes.
+     */
+    ATOM_ATTRS(ATOM_NODISCARD)
+    ATOM_CONSTEXPR_SINCE_CXX26 auto buffers(size_type row = 0) const noexcept {
+        return [this, row]<std::size_t... Is>(std::index_sequence<Is...>) {
+            auto spans = std::tuple{ chunk<Is>(row)... };
+            auto count = size();
+            ((count = (std::min)(count, std::get<Is>(spans).size())), ...);
+            return std::tuple{ std::get<Is>(spans).first(count)... };
+        }(std::index_sequence_for<Components...>{});
     }
 
 private:
-    const entity_t* entities_;
+    explicit query_slice(const storage_slice& slice) noexcept : slice_(slice) {}
+
+    template <typename...>
+    friend class query;
+
+    storage_slice slice_;
 };
 
 ATOM_EXPORT template <typename... Filters>
@@ -444,14 +372,14 @@ public:
     using filters_type = type_list<Filters...>;
     using storage_filters_type =
         type_list<typename _query::_storage_filter<Filters>::type...>;
-    using component_list      = typename _traits::component_list;
-    using nempty_comp_list    = typename _traits::nempty_comp_list;
+    using component_list      = _traits::component_list;
+    using nempty_comp_list    = _traits::nempty_comp_list;
     using manual_querior_type = _manual_querior_t<std::allocator<std::byte>>;
     using cached_querior_type = _cached_querior_t<std::allocator<std::byte>>;
     using fetchable_filters =
         _cached_querior_t<std::allocator<std::byte>>::fetchable_filters;
-    using rnempty_comp_list = typename _traits::rnempty_comp_list;
-    using slice_t           = typename _traits::slice_t;
+    using rnempty_comp_list = _traits::rnempty_comp_list;
+    using slice_t           = type_list_rebind_t<query_slice, nempty_comp_list>;
     using view_t            = type_list_rebind_t<view, nempty_comp_list>;
     using eview_t           = type_list_rebind_t<eview, nempty_comp_list>;
 
@@ -471,9 +399,8 @@ public:
     requires std::negation_v<is_empty_template<nempty_comp_list>>
     {
         if constexpr (type_list_size_v<fetchable_filters> == 0) {
-            return slices_ |
-                   std::views::transform([](const slice_t& slice) noexcept {
-                       return view_t{ slice };
+            return _project([](const auto& rows) noexcept {
+                       return view_t{ rows };
                    }) |
                    std::views::join;
         } else {
@@ -484,9 +411,8 @@ public:
 
     ATOM_ATTRS(ATOM_NODISCARD) auto get_with_entity() const noexcept {
         if constexpr (type_list_size_v<fetchable_filters> == 0) {
-            return slices_ |
-                   std::views::transform([](const slice_t& slice) noexcept {
-                       return eview_t{ slice };
+            return _project([](const auto& rows) noexcept {
+                       return eview_t{ rows };
                    }) |
                    std::views::join;
         } else {
@@ -497,10 +423,9 @@ public:
 
     ATOM_ATTRS(ATOM_NODISCARD) auto entities() const noexcept {
         if constexpr (type_list_size_v<fetchable_filters> == 0) {
-            return slices_ |
-                   std::views::transform([](const slice_t& slice) noexcept {
-                       return std::span<const entity_t>{ slice.entities(),
-                                                         slice.size() };
+            return _project([](const auto& rows) noexcept {
+                       return std::span<const entity_t>{ rows.entities(),
+                                                         rows.size() };
                    }) |
                    std::views::join;
         } else {
@@ -509,8 +434,28 @@ public:
         }
     }
 
+    /// @brief Access each matching archetype's buffers with query permissions.
+    ATOM_ATTRS(ATOM_NODISCARD)
+    auto slices() const noexcept
+    requires(type_list_size_v<fetchable_filters> == 0)
+    {
+        return _project([](const auto& rows) noexcept {
+            return slice_t{ rows };
+        });
+    }
+
 private:
-    std::span<const slice_t> slices_{};
+    /// @brief Keep raw column slots inaccessible through range base().
+    template <typename Fn>
+    auto _project(Fn fn) const noexcept {
+        return std::views::iota(std::size_t{}, slices_.size()) |
+               std::views::transform(
+                   [slices = slices_, fn](std::size_t index) noexcept {
+                       return fn(slices[index]);
+                   });
+    }
+
+    std::span<const typename _traits::slice_t> slices_;
 
     template <stage Stage, auto Sys, typename Argument>
     friend struct construct_from_world_t;
@@ -518,8 +463,10 @@ private:
 
 template <typename... Filters>
 struct param_spec<query<Filters...>> {
-    using with_comps    = type_list_export_as_t<with, type_list<Filters...>>;
-    using withany_comps = type_list_export_as_t<withany, type_list<Filters...>>;
+    using with_comps    = internal::query_traits<Filters...>::component_list;
+    using withany_comps = type_list_recurse_expose_t<
+        bundle, type_list_export_as_t<withany, type_list<Filters...>>,
+        neutron::same_cvref>;
 
     using may_with_comps = type_list_cat_t<with_comps, withany_comps>;
 

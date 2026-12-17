@@ -8,9 +8,11 @@ import neutron;
     #include <array>
     #include <cstddef>
     #include <cstdint>
+    #include <iterator>
     #include <memory>
     #include <memory_resource>
     #include <new>
+    #include <ranges>
     #include <stdexcept>
     #include <utility>
     #include <neutron/ecs.hpp>
@@ -18,6 +20,83 @@ import neutron;
 #include "require.hpp"
 
 using namespace neutron;
+
+template <std::size_t Limit>
+struct chunked {
+    using component_concept = component_tag;
+    entity_t value{};
+};
+
+template <std::size_t Limit>
+struct neutron::contiguous_limit<chunked<Limit>> {
+    static constexpr auto value = Limit;
+};
+
+struct block_tracker {
+    using component_concept  = component_tag;
+    static inline int alive  = 0;
+    static inline int budget = -1;
+    int value                = 0;
+
+    block_tracker() {
+        if (budget == 0) {
+            throw std::runtime_error("construction failed");
+        }
+        --budget;
+        ++alive;
+    }
+    block_tracker(const block_tracker& other) : block_tracker() {
+        value = other.value;
+    }
+    block_tracker(block_tracker&& other) noexcept : value(other.value) {
+        ++alive;
+    }
+    block_tracker& operator=(const block_tracker&) = default;
+    block_tracker& operator=(block_tracker&&)      = default;
+    ~block_tracker() noexcept { --alive; }
+};
+
+struct explicit_copy {
+    using component_concept = component_tag;
+    int value{};
+    explicit explicit_copy(int value = 0) : value(value) {}
+    explicit explicit_copy(const explicit_copy&)       = default;
+    explicit_copy& operator=(const explicit_copy&)     = default;
+    explicit_copy(explicit_copy&&) noexcept            = default;
+    explicit_copy& operator=(explicit_copy&&) noexcept = default;
+};
+
+struct throwing_assign {
+    using component_concept        = component_tag;
+    static inline int assignments  = 0;
+    static inline int destructions = 0;
+    int value{};
+
+    throwing_assign()                                  = default;
+    throwing_assign(const throwing_assign&)            = delete;
+    throwing_assign& operator=(const throwing_assign&) = delete;
+    throwing_assign(throwing_assign&&) noexcept        = default;
+    throwing_assign& operator=(throwing_assign&& other) {
+        if (++assignments == 2) {
+            throw std::runtime_error("assignment failed");
+        }
+        value = other.value;
+        return *this;
+    }
+    ~throwing_assign() noexcept { ++destructions; }
+};
+
+struct second_column : throwing_assign {};
+
+template <>
+struct neutron::contiguous_limit<second_column> {
+    static constexpr auto value = 1;
+};
+
+template <>
+struct neutron::contiguous_limit<block_tracker> {
+    static constexpr auto value = 4;
+};
 
 namespace {
 
@@ -86,7 +165,7 @@ void require_position(
     using position_query = query<with<Position&>>;
 
     std::size_t count = 0;
-    auto slice   = slice_of<Position>(arche);
+    auto slice        = slice_of<Position>(arche);
     for (auto [position] : typename position_query::view_t{ slice }) {
         require(position.x == x);
         require(position.y == y);
@@ -101,7 +180,7 @@ void require_position_velocity(
     using position_velocity_query = query<with<Position&, Velocity&>>;
 
     std::size_t count = 0;
-    auto slice   = slice_of<Position, Velocity>(arche);
+    auto slice        = slice_of<Position, Velocity>(arche);
     for (auto [position, velocity] :
          typename position_velocity_query::view_t{ slice }) {
         require(position.x == px);
@@ -167,6 +246,49 @@ void test_at_accepts_arbitrary_component_order_and_references() {
     velocity2.vy = 10;
 
     require_position_velocity(arche, 9, 6, 7, 10);
+}
+
+void test_at_supports_explicit_copy_constructors() {
+    archetype_t arche{ type_spreader<explicit_copy>{} };
+    arche.emplace(entity_t{ 1 }, explicit_copy{ 7 });
+    auto [value] = arche.at<explicit_copy>(entity_t{ 1 });
+    require(value.value == 7);
+}
+
+void test_throwing_erase_preserves_live_rows() {
+    for (bool transfer : { false, true }) {
+        throwing_assign::assignments  = 0;
+        throwing_assign::destructions = 0;
+        archetype_t source{ type_spreader<throwing_assign, second_column>{} };
+        archetype_t target{ type_spreader<throwing_assign>{} };
+        source.emplace(entity_t{ 1 });
+        source.emplace(entity_t{ 2 });
+
+        auto remove_first = [&] {
+            if (transfer) {
+                source.transfer(entity_t{ 1 }, target);
+            } else {
+                source.erase(entity_t{ 1 });
+            }
+        };
+        bool thrown = false;
+        ATOM_TRY { remove_first(); }
+        ATOM_CATCH(const std::runtime_error&) { thrown = true; }
+        require(thrown);
+        require(source.size() == 2);
+        require(source.entities()[0] == 1);
+        require(source.entities()[1] == 2);
+        require(target.empty());
+        require(throwing_assign::destructions == (transfer ? 1 : 0));
+
+        remove_first();
+        require(source.size() == 1);
+        require(source.entities()[0] == 2);
+        require(target.size() == (transfer ? 1 : 0));
+        source.clear();
+        target.clear();
+        require(throwing_assign::destructions == (transfer ? 6 : 4));
+    }
 }
 
 void test_emplace_range_default_constructs_all_entities() {
@@ -354,7 +476,7 @@ void test_transfer_target_grows_beyond_initial_capacity() {
     require(target.size() == count);
     require(target.capacity() >= count);
     std::size_t matched = 0;
-    auto slice     = slice_of<Position, Velocity>(target);
+    auto slice          = slice_of<Position, Velocity>(target);
     for (auto [position, velocity] :
          typename query<with<Position&, Velocity&>>::view_t{ slice }) {
         matched += velocity.vx == 2 * position.x ? 1 : 0;
@@ -515,7 +637,7 @@ struct Fragile {
 
 bool fragile_values_are_intact(pmr::archetype& arche, std::size_t count) {
     std::size_t matched = 0;
-    auto slice     = slice_of<Position, Fragile>(arche);
+    auto slice          = slice_of<Position, Fragile>(arche);
     for (auto [position, fragile] :
          typename query<with<Position&, Fragile&>>::view_t{ slice }) {
         matched += fragile.value == static_cast<int>(position.x) ? 1 : 0;
@@ -588,7 +710,7 @@ void test_type_erased_growth_rolls_back_when_a_copy_throws() {
 
 bool positions_are_intact(pmr::archetype& arche, std::size_t count) {
     std::size_t matched = 0;
-    auto slice     = slice_of<Position>(arche);
+    auto slice          = slice_of<Position>(arche);
     for (auto [position] : typename query<with<Position&>>::view_t{ slice }) {
         matched += position.x == float(matched) ? 1 : 0;
     }
@@ -604,7 +726,7 @@ void require_failed_allocation_leaves_growth_intact(Make&& make) {
     for (std::size_t failing = 0;; ++failing) {
         bool thrown = false;
         {
-            auto [holder, arche] = make(alloc);
+            auto [holder, arche]     = make(alloc);
             const std::size_t count  = arche->size();
             const std::size_t before = arche->capacity();
 
@@ -619,6 +741,13 @@ void require_failed_allocation_leaves_growth_intact(Make&& make) {
                 require(arche->capacity() == before * 2);
             }
             require(positions_are_intact(*arche, count));
+            auto rows        = slice_of<chunked<16>>(*arche);
+            std::size_t seen = 0;
+            for (auto [item] : view<const chunked<16>&>{ rows }) {
+                require(item.value == seen);
+                ++seen;
+            }
+            require(seen == count);
         }
         require(resource.outstanding_bytes == 0);
         if (!thrown) {
@@ -630,11 +759,13 @@ void require_failed_allocation_leaves_growth_intact(Make&& make) {
 void test_failed_typed_column_allocation_leaves_the_archetype_intact() {
     require_failed_allocation_leaves_growth_intact([](auto alloc) {
         auto arche = std::make_unique<pmr::archetype>(
-            type_spreader<Position, Wide>{}, alloc);
+            type_spreader<Position, Wide, chunked<16>>{}, alloc);
         const std::size_t count = arche->capacity();
         for (std::size_t i = 0; i < count; ++i) {
             arche->emplace(
-                static_cast<entity_t>(i + 1), Position{ float(i) }, Wide{});
+                static_cast<entity_t>(i + 1),
+                Position{ .x = static_cast<float>(i) }, Wide{},
+                chunked<16>{ i });
         }
         auto* const raw = arche.get();
         return std::pair{ std::move(arche), raw };
@@ -648,19 +779,21 @@ struct transition_pair {
 
     explicit transition_pair(std::pmr::polymorphic_allocator<> alloc)
         : source{ type_spreader<Velocity>{}, alloc },
-          arche{ source, add_components_t<Position, Wide>{} } {}
+          arche{ source, add_components_t<Position, Wide, chunked<16>>{} } {}
 };
 
 void test_failed_type_erased_column_allocation_leaves_the_archetype_intact() {
     require_failed_allocation_leaves_growth_intact([](auto alloc) {
-        auto pair          = std::make_unique<transition_pair>(alloc);
+        auto pair               = std::make_unique<transition_pair>(alloc);
         const std::size_t count = pair->arche.capacity();
         for (std::size_t i = 0; i < count; ++i) {
             const auto entity = static_cast<entity_t>(i + 1);
             pair->source.emplace(entity, Velocity{});
             pair->source.transfer(
-                entity, pair->arche, add_components_t<Position, Wide>{},
-                Position{ float(i) }, Wide{});
+                entity, pair->arche,
+                add_components_t<Position, Wide, chunked<16>>{},
+                Position{ .x = static_cast<float>(i) }, Wide{},
+                chunked<16>{ i });
         }
         auto* const raw = &pair->arche;
         return std::pair{ std::move(pair), raw };
@@ -678,7 +811,8 @@ void test_failed_construction_releases_everything() {
         resource.fail_call = resource.calls + failing;
         bool thrown        = false;
         ATOM_TRY {
-            pmr::archetype typed{ type_spreader<Position, Wide>{}, alloc };
+            pmr::archetype typed{ type_spreader<Position, Wide, chunked<16>>{},
+                                  alloc };
             pmr::archetype added{ source, add_components_t<Wide>{} };
             pmr::archetype removed{ source, remove_components_t<Velocity>{} };
         }
@@ -751,6 +885,135 @@ void test_move_only_components_relocate() {
     require(first.value != nullptr && *first.value == 0);
 }
 
+void test_cross_block_batch_rollback() {
+    archetype_t arche{ spread_type<block_tracker, chunked<1>> };
+    arche.emplace<block_tracker, chunked<1>>(1);
+    const auto entities = std::views::iota(entity_t{ 2 }, entity_t{ 12 });
+    for (bool by_value : { false, true }) {
+        block_tracker sample;
+        constexpr int successful_rows = 6;
+        block_tracker::budget         = successful_rows;
+        bool thrown                   = false;
+        ATOM_TRY {
+            if (by_value) {
+                arche.emplace(entities, sample, chunked<1>{});
+            } else {
+                arche.emplace<block_tracker, chunked<1>>(entities);
+            }
+        }
+        ATOM_CATCH(const std::runtime_error&) { thrown = true; }
+        block_tracker::budget = -1;
+        require(thrown);
+        require(block_tracker::alive == 2);
+        require(arche.size() == 1);
+        require(arche.entities().size() == 1);
+    }
+    arche.emplace<block_tracker, chunked<1>>(entities);
+    require(block_tracker::alive == 11);
+    arche.clear();
+    require(block_tracker::alive == 0);
+}
+
+void test_gpu_blocks_grow_at_the_default_limit() {
+    struct gpu_value {
+        using component_concept = gpu_component_tag;
+        entity_t value{};
+    };
+    constexpr auto limit = contiguous_limit_of<gpu_value>();
+    archetype_t arche{ spread_type<gpu_value> };
+    auto rows = slice_of<gpu_value>(arche);
+    arche.emplace(1, gpu_value{ 1 });
+    auto* const first = rows.chunk<0>(0).data();
+    arche.reserve(limit);
+    arche.emplace<gpu_value>(
+        std::views::iota(entity_t{ 2 }, entity_t{ limit + 2 }));
+    require(rows.chunk<0>(0).data() == first);
+    require(rows.chunk<0>(0).size() == limit);
+    require(rows.chunk<0>(limit).size() == 1);
+    require(std::get<0>(arche.at<gpu_value&>(limit + 1)).value == 0);
+}
+
+void test_blocked_transitions() {
+    using small_block = chunked<4>;
+    using large_block = chunked<8>;
+    archetype_t source{ spread_type<small_block> };
+    archetype_t target{ source, add_components_t<large_block>{} };
+    archetype_t removed{ target, remove_components_t<small_block>{} };
+    constexpr entity_t count = 140;
+    for (entity_t i = 1; i <= count; ++i) {
+        source.emplace(i, small_block{ i });
+    }
+    for (entity_t i = 1; i <= count; ++i) {
+        if (i % 2 == 0) {
+            source.transfer(i, target, add_components_t<large_block>{});
+        } else {
+            source.transfer(
+                i, target, add_components_t<large_block>{}, large_block{ i });
+        }
+    }
+    require(source.empty());
+    for (entity_t i = 1; i <= count; ++i) {
+        require(std::get<0>(target.at<small_block&>(i)).value == i);
+        target.transfer(i, removed);
+    }
+    require(target.empty());
+    for (entity_t i = 1; i <= count; ++i) {
+        require(
+            std::get<0>(removed.at<large_block&>(i)).value == (i % 2 ? i : 0));
+    }
+}
+
+void test_mixed_columns_keep_blocks_across_growth() {
+    using small_block = chunked<4>;
+    using large_block = chunked<16>;
+    archetype_t arche{
+        spread_type<small_block, Position, large_block, TagEmpty>
+    };
+    auto rows = slice_of<large_block, small_block, Position>(arche);
+    constexpr entity_t count         = 130;
+    constexpr std::size_t reserve_to = 333;
+    arche.emplace(
+        1, Position{ .x = 1 }, large_block{ 1 }, TagEmpty{}, small_block{ 1 });
+    auto [first_a, first_b] = arche.at<small_block&, large_block&>(1);
+    for (entity_t i = 2; i <= count; ++i) {
+        arche.emplace(
+            i, small_block{ i }, large_block{ i },
+            Position{ .x = static_cast<float>(i) }, TagEmpty{});
+    }
+    arche.reserve(reserve_to);
+    require(&std::get<0>(arche.at<small_block&>(1)) == &first_a);
+    require(&std::get<0>(arche.at<large_block&>(1)) == &first_b);
+    require(rows.chunk<0>(16).size() == 16);
+    require(rows.chunk<1>(3).size() == 1);
+    require(rows.chunk<1>(128).size() == 2);
+    require(rows.chunk<2>(0).size() == rows.size());
+    require(rows.chunk<1>(rows.size()).empty());
+    require(rows.chunk<1>(0).data() == &first_a);
+    arche.erase(3);
+    auto [last] = arche.at<small_block&>(count);
+    require(last.value == count);
+    std::size_t seen = 0;
+    for (auto [id, b, a, p] :
+         eview<const large_block&, small_block&, Position&>{ rows }) {
+        require(
+            id == a.value && id == b.value && static_cast<float>(id) == p.x);
+        a.value += 1;
+        ++seen;
+    }
+    require(seen == count - 1);
+    auto values = view<large_block&, small_block&, const Position&>{ rows };
+    static_assert(std::random_access_iterator<decltype(values.begin())>);
+    require(values.end() - values.begin() == count - 1);
+    auto it = values.begin() + 16;
+    require(std::get<1>(*it).value == 18);
+    require(std::get<0>(*--it).value == 16);
+    require(std::get<1>(*(values.end() - 1)).value == count);
+    arche.clear();
+    require(rows.size() == 0);
+    arche.emplace(1);
+    require(std::get<0>(arche.at<small_block&>(1)).value == 0);
+}
+
 void test_constexpr() {
     // using archetype_t = archetype<std::allocator<std::byte>>;
     // constexpr auto r  = [] {
@@ -766,6 +1029,8 @@ int main() {
     test_emplace_accepts_declared_component_order();
     test_emplace_accepts_arbitrary_component_order();
     test_at_accepts_arbitrary_component_order_and_references();
+    test_at_supports_explicit_copy_constructors();
+    test_throwing_erase_preserves_live_rows();
     test_emplace_range_default_constructs_all_entities();
     test_emplace_range_values_accept_arbitrary_component_order();
     test_emplace_range_with_default_ctor_that_may_throw();
@@ -788,6 +1053,10 @@ int main() {
     test_failed_bookkeeping_destroys_the_new_row();
     test_emplace_grows_entity_bookkeeping_geometrically();
     test_move_only_components_relocate();
+    test_mixed_columns_keep_blocks_across_growth();
+    test_gpu_blocks_grow_at_the_default_limit();
+    test_blocked_transitions();
+    test_cross_block_batch_rollback();
     test_constexpr();
     return neutron_test::result();
 }

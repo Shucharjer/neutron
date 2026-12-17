@@ -132,7 +132,7 @@ static_assert(
     std::same_as<bundled_query::nempty_comp_list, type_list<position&>>);
 static_assert(
     std::same_as<bundled_query::rnempty_comp_list, type_list<position>>);
-static_assert(std::same_as<bundled_query::slice_t, slice<position>>);
+static_assert(std::same_as<bundled_query::slice_t, query_slice<position&>>);
 static_assert(std::same_as<
               bundled_query::component_list,
               bundled_query::manual_querior_type::component_list>);

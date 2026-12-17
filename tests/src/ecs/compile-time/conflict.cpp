@@ -55,6 +55,7 @@ void read_score(res<score>) {}
 void read_const_score(res<const score>) {}
 void move(query<with<position&>>) {}
 void look(query<with<const position&>>) {}
+void move_bundle(query<with<bundle<position&>>>) {}
 void write_global(global<int&>) {}
 void read_global(global<const int>) {}
 void count(global<counter&>) {}
@@ -81,6 +82,8 @@ constexpr auto stage_conflict =
 template <auto Desc, stage Stage = update>
 constexpr bool has_conflict = stage_conflict<Desc, Stage>.found();
 
+static_assert(
+    has_conflict<world_desc | add_systems<update, &move_bundle, &look>>);
 static_assert(
     has_conflict<
         world_desc | add_systems<update, &write_custom_score, &read_score>>);

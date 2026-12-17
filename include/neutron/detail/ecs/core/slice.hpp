@@ -1,7 +1,10 @@
 // private, include <neutron/ecs.hpp>
 #pragma once
 #ifndef ATOM_BUILDING_MODULE
+    #include <algorithm>
     #include <array>
+    #include <span>
+    #include <tuple>
     #include <type_traits>
 #endif
 #include "neutron/detail/concepts/allocator.hpp"
@@ -49,15 +52,36 @@ public:
               };
           }(std::index_sequence_for<Components...>())) {}
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr size_type size() const noexcept { return *size_; }
-
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr const entity_t* entities() const noexcept {
-        return *entities_;
+    ATOM_ATTRS(ATOM_NODISCARD) constexpr size_type size() const noexcept {
+        return *size_;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto buffers() const noexcept
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr const entity_t* entities() const noexcept { return *entities_; }
+
+    /// @brief Live slots containing T* for flat columns or T** for blocks.
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto buffers() const noexcept
         -> const std::array<void* const*, sizeof...(Components)>& {
         return bufs_;
+    }
+
+    /// @brief Contiguous live rows of column I from row to the next boundary.
+    template <std::size_t I>
+    requires(I < sizeof...(Components))
+    ATOM_ATTRS(ATOM_NODISCARD)
+    ATOM_CONSTEXPR_SINCE_CXX26 auto chunk(size_type row) const noexcept
+        -> std::span<std::tuple_element_t<I, value_type>> {
+        using value_type = std::tuple_element_t<I, value_type>;
+        if (row >= size()) {
+            return {};
+        }
+        auto count           = size() - row;
+        constexpr auto limit = contiguous_limit_of<value_type>();
+        if constexpr (limit != 0) {
+            count = (std::min)(count, limit - row % limit);
+        }
+        return { _archetype::_row<value_type>(*bufs_[I], row), count };
     }
 
 private:
