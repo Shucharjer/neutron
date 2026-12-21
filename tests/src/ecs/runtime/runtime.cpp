@@ -29,6 +29,17 @@ using enum stage;
 
 static_assert(scheduler_provider<thread_pool>);
 
+namespace {
+constexpr auto events_world = world_desc | execute<individual> | enable_events;
+constexpr auto render_world = world_desc | enable_render;
+template <auto... Worlds>
+constexpr bool frame_timer = internal::_needs_frame_timer(
+    std::type_identity<run_envs_for<std::allocator<std::byte>, Worlds...>>{});
+static_assert(!frame_timer<events_world, render_world>);
+static_assert(frame_timer<events_world, world_desc>);
+static_assert(frame_timer<world_desc | enable_events | execute<tick_rate<60>>>);
+} // namespace
+
 // A system cannot stop the runtime, only the payload decides: the tests ask
 // it through this flag.
 std::atomic<bool> run_done = false;
@@ -421,6 +432,91 @@ void test_a_frame_hops_onto_the_scheduler_once() {
 }
 
 namespace {
+struct fault_scheduler {
+    using scheduler_concept     = execution::scheduler_tag;
+    using sender_concept        = execution::sender_tag;
+    using completion_signatures = execution::completion_signatures<
+        execution::set_value_t(), execution::set_stopped_t()>;
+    int* calls;
+    int stop_at;
+    int throw_at;
+    int connect_at;
+    template <typename Self, typename... Env>
+    static consteval auto get_completion_signatures() noexcept
+        -> completion_signatures {
+        return {};
+    }
+
+    auto schedule() const {
+        if (++*calls == throw_at) {
+            throw std::runtime_error("schedule");
+        }
+        return *this;
+    }
+    auto get_env() const noexcept { return *this; }
+    auto query(execution::get_completion_scheduler_t<execution::set_value_t>)
+        const noexcept {
+        return *this;
+    }
+    static auto query(execution::get_forward_progress_guarantee_t) noexcept {
+        return execution::forward_progress_guarantee::weakly_parallel;
+    }
+    bool operator==(const fault_scheduler&) const = default;
+    template <typename Receiver>
+    struct operation {
+        using operation_state_concept = execution::operation_state_tag;
+        bool stop;
+        Receiver receiver;
+        void start() & noexcept {
+            if (stop) {
+                execution::set_stopped(std::move(receiver));
+            } else {
+                execution::set_value(std::move(receiver));
+            }
+        }
+    };
+    template <typename Receiver>
+    auto connect(Receiver receiver) const {
+        if (*calls == connect_at) {
+            throw std::runtime_error("connect");
+        }
+        return operation<Receiver>{ *calls == stop_at, std::move(receiver) };
+    }
+};
+
+void test_scheduler_failure_cleanup() {
+    static int lasts     = 0;
+    static int shutdowns = 0;
+    struct systems {
+        static void finish() { ++lasts; }
+        static void close() { ++shutdowns; }
+    };
+    static constexpr auto desc = world_desc | enable_events | enable_render |
+                                 add_systems<render, &chain_a> |
+                                 add_systems<last, &systems::finish> |
+                                 add_systems<stage::shutdown, &systems::close>;
+    auto check = [](int stop_at, int throw_at, int connect_at) {
+        payload hooks;
+        hooks.frames = 1;
+        run_done     = false;
+        lasts = shutdowns = 0;
+        int calls         = 0;
+        auto rt           = make_runtime<desc>(
+            fault_scheduler{ &calls, stop_at, throw_at, connect_at }, &hooks);
+        bool threw = false;
+        ATOM_TRY { rt.run(); }
+        ATOM_CATCH(const std::runtime_error&) { threw = true; }
+        require(threw);
+        require(hooks.begins == hooks.ends);
+        require(lasts == (stop_at == 3 ? 0 : 1));
+        require(shutdowns == 1);
+    };
+    check(2, 0, 0);
+    check(3, 0, 0);
+    check(0, 1, 0);
+    check(0, 0, 1);
+}
+
 struct joining_scheduler {
     using scheduler_concept = execution::scheduler_tag;
     using sender_concept    = execution::sender_tag;
@@ -473,6 +569,7 @@ internal::_frame_loop check_worker_completion() {
 
 extern "C++" int main() {
     require(this_thread::sync_wait(check_worker_completion()));
+    test_scheduler_failure_cleanup();
     test_runtime_resolves_command_buffers();
     test_a_world_runs_its_stages_in_order_until_stopped();
     test_hooks_run_on_the_main_thread_around_frames();

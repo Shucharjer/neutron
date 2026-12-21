@@ -53,6 +53,16 @@ class graph_builder<Template<Stage, Specs...>> {
     static constexpr std::size_t count = sizeof...(Specs);
     using graph_t = std::array<inplace_vector<std::size_t, count>, count>;
 
+    struct _condition {
+        bool stopped = false;
+        bool error   = false;
+    };
+
+    struct _graph {
+        graph_t predecessors{};
+        std::array<std::array<_condition, count>, count> conditions{};
+    };
+
     static constexpr void _add_edge(
         graph_t& graph, std::size_t task, std::size_t dependency) noexcept {
         for (auto existing : graph[task]) {
@@ -80,10 +90,14 @@ class graph_builder<Template<Stage, Specs...>> {
     // `references_resolved` reports them once the stage is consumed.
 
     template <std::size_t Task, auto Fn>
-    static constexpr void _add_after_edge(graph_t& graph) noexcept {
+    static constexpr void
+        _add_after_edge(_graph& graph, _condition condition) noexcept {
         constexpr auto dependency = _task_index<Fn>();
         if constexpr (dependency < count) {
-            _add_edge(graph, Task, dependency);
+            _add_edge(graph.predecessors, Task, dependency);
+            auto& edge = graph.conditions[Task][dependency];
+            edge.stopped |= condition.stopped;
+            edge.error |= condition.error;
         }
     }
 
@@ -95,13 +109,13 @@ class graph_builder<Template<Stage, Specs...>> {
         }
     }
 
-    template <auto... Fn>
-    static consteval bool _resolved(after_t<Fn...>) noexcept {
-        return ((_task_index<Fn>() < count) && ...);
-    }
-
-    template <auto... Fn>
-    static consteval bool _resolved(before_t<Fn...>) noexcept {
+    template <template <auto...> typename Requirement, auto... Fn>
+    requires(
+        std::same_as<Requirement<Fn...>, after_t<Fn...>> ||
+        std::same_as<Requirement<Fn...>, before_t<Fn...>> ||
+        std::same_as<Requirement<Fn...>, when_stopped_t<Fn...>> ||
+        std::same_as<Requirement<Fn...>, when_error_t<Fn...>>)
+    static consteval bool _resolved(Requirement<Fn...>) noexcept {
         return ((_task_index<Fn>() < count) && ...);
     }
 
@@ -117,35 +131,55 @@ class graph_builder<Template<Stage, Specs...>> {
 
     template <std::size_t Task, auto... Fn>
     static constexpr void
-        _add_requirement(graph_t& graph, after_t<Fn...>) noexcept {
-        (_add_after_edge<Task, Fn>(graph), ...);
+        _add_requirement(_graph& graph, after_t<Fn...>) noexcept {
+        (_add_after_edge<Task, Fn>(graph, {}), ...);
     }
 
     template <std::size_t Task, auto... Fn>
     static constexpr void
-        _add_requirement(graph_t& graph, before_t<Fn...>) noexcept {
-        (_add_before_edge<Task, Fn>(graph), ...);
+        _add_requirement(_graph& graph, when_stopped_t<Fn...>) noexcept {
+        (_add_after_edge<Task, Fn>(graph, { true, false }), ...);
+    }
+
+    template <std::size_t Task, auto... Fn>
+    static constexpr void
+        _add_requirement(_graph& graph, when_error_t<Fn...>) noexcept {
+        (_add_after_edge<Task, Fn>(graph, { false, true }), ...);
+    }
+
+    template <std::size_t Task, auto... Fn>
+    static constexpr void
+        _add_requirement(_graph& graph, before_t<Fn...>) noexcept {
+        (_add_before_edge<Task, Fn>(graph.predecessors), ...);
     }
 
     template <std::size_t, typename Requirement>
-    static constexpr void _add_requirement(graph_t&, Requirement) noexcept {}
+    static constexpr void _add_requirement(_graph&, Requirement) noexcept {}
 
     template <std::size_t Task, typename Fn, auto... Req>
     static constexpr void
-        _add_task_edges(graph_t& graph, system_spec<Fn, Req...>) noexcept {
+        _add_task_edges(_graph& graph, system_spec<Fn, Req...>) noexcept {
         (_add_requirement<Task>(graph, Req), ...);
     }
 
-public:
-    static consteval auto build() noexcept -> graph_t {
-        return []<std::size_t... Is>(std::index_sequence<Is...>) {
-            graph_t graph{};
+    static constexpr auto _data =
+        []<std::size_t... Is>(std::index_sequence<Is...>) {
+            _graph graph{};
             (_add_task_edges<Is>(graph, Specs), ...);
             return graph;
         }(std::make_index_sequence<count>());
+
+public:
+    static consteval auto build() noexcept -> graph_t {
+        return _data.predecessors;
     }
 
-    /// @brief Whether every before()/after() names a system of this stage.
+    static constexpr auto
+        condition(std::size_t task, std::size_t dependency) noexcept {
+        return _data.conditions[task][dependency];
+    }
+
+    /// @brief Whether all dependencies name systems of this stage.
     static consteval bool references_resolved() noexcept {
         return (true && ... && _spec_resolved(Specs));
     }

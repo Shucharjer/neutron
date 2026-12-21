@@ -21,7 +21,6 @@
 #include "neutron/detail/ecs/params/construct/query.hpp"
 #include "neutron/detail/ecs/params/global.hpp"
 #include "neutron/detail/ecs/params/stop_request.hpp"
-#include "neutron/detail/ecs/runtime/conditional_sender.hpp"
 #include "neutron/detail/ecs/runtime/stage_sender.hpp"
 
 namespace neutron {
@@ -67,14 +66,6 @@ struct task_tick_rate : task_clock<Rate != 0> {
 };
 
 template <int Rate>
-requires(Rate == 0)
-struct task_tick_rate<Rate> : task_clock<false> {
-    static constexpr auto interval() noexcept {
-        return std::chrono::duration<double>::zero();
-    }
-};
-
-template <int Rate>
 requires(Rate < 0)
 struct task_tick_rate<Rate> : task_clock<true> {
     int rate = default_tick_rate;
@@ -101,13 +92,12 @@ template <typename Descriptor, stage Stage, system_spec... Specs>
 struct stage_tasks<Descriptor, Stage, _add_systems_t<Stage, Specs...>> {
     using plan = task_plan<_add_systems_t<Stage, Specs...>>;
     static constexpr int world_rate = get_forward_tick_rate(Descriptor{});
-    ATOM_NO_UNIQUE_ADDR task_clock<
-        plan::count != 0 && is_hifreq_stage(Stage) && world_rate != 0>
-        clock;
+    static constexpr bool world_throttled =
+        plan::count != 0 && is_hifreq_stage(Stage) && world_rate != 0;
+    ATOM_NO_UNIQUE_ADDR task_clock<world_throttled> clock;
     ATOM_NO_UNIQUE_ADDR std::tuple<task_tick_rate<
-        is_hifreq_stage(Stage)
-            ? system_traits<decltype(Specs)>::tick_rate
-            : 0>...>
+        is_hifreq_stage(Stage) ? system_traits<decltype(Specs)>::tick_rate
+                               : 0>...>
         clocks;
 
     /// @brief Whether system `Index` is to run at `time`.
@@ -126,12 +116,11 @@ struct stage_tasks<Descriptor, Stage, _add_systems_t<Stage, Specs...>> {
     }
 
     /// @brief Runs system `Index` if it is due.
-    /// @return Whether the system asked, with `stop_request`, to cancel the
-    /// systems depending on it.
+    /// @return The completion used to select successor systems.
     template <std::size_t Index, typename World, typename Buffers>
-    bool invoke(World& world, Buffers& buffers, _time_point_t time) {
+    _system_result invoke(World& world, Buffers& buffers, _time_point_t time) {
         if (!due<Index>(time)) {
-            return false;
+            return _system_result::not_due;
         }
         auto& timer = std::get<Index>(clocks);
         static constexpr auto spec =
@@ -142,11 +131,12 @@ struct stage_tasks<Descriptor, Stage, _add_systems_t<Stage, Specs...>> {
                                &cancel]<typename Param>() -> decltype(auto) {
                 if constexpr (_is_global<Param>::value) {
                     return Param{};
-                } else if constexpr (
-                    param_spec<std::remove_cvref_t<Param>>::command_list) {
+                } else if constexpr (param_spec<std::remove_cvref_t<Param>>::
+                                         command_list) {
                     return Param{ *buffers[plan::command_list_index[Index]] };
-                } else if constexpr (
-                    std::is_same_v<std::remove_cvref_t<Param>, stop_request>) {
+                } else if constexpr (std::is_same_v<
+                                         std::remove_cvref_t<Param>,
+                                         stop_request>) {
                     return stop_request{ cancel };
                 } else {
                     return construct_from_world<Stage, spec.fn, Param>(world);
@@ -156,7 +146,7 @@ struct stage_tasks<Descriptor, Stage, _add_systems_t<Stage, Specs...>> {
                 spec.fn(make_param.template operator()<Args>()...));
         }(typename decltype(spec)::arg_list{});
         timer.complete(time);
-        return cancel;
+        return cancel ? _system_result::stopped : _system_result::success;
     }
 
     /// @brief The command buffers held by one run of the stage, one per
@@ -217,16 +207,18 @@ struct stage_tasks<Descriptor, Stage, _add_systems_t<Stage, Specs...>> {
     /// @brief Runs the systems of this stage as a sender (see `stage_sender`).
     /// `buffers` are the command buffers of the world: the first
     /// `command_list_count` of them belong to the systems of this stage.
-    template <typename World, typename Buffers, execution::scheduler Scheduler>
+    template <typename World, typename Buffers, stage_source Scheduler>
     auto
         run(World& world, Buffers& buffers, Scheduler scheduler,
-            _time_point_t time) {
+            _time_point_t time, bool enabled) {
         buffers_t<World> slots{};
         for (std::size_t index = 0; index < slots.size(); ++index) {
             slots[index] = &buffers[index];
         }
-        return stage_sender<stage_tasks, World, Scheduler>{
-            *this, world, slots, std::move(scheduler), time
+        return stage_sender<
+            stage_tasks, World, decltype(stage_context{ scheduler })>{
+            *this, world,  slots, stage_context{ std::move(scheduler) },
+            time,  enabled
         };
     }
 };

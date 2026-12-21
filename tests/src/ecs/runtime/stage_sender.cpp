@@ -52,12 +52,11 @@ constexpr auto plain = [](counting_scheduler scheduler) {
     return scheduler;
 };
 constexpr auto resident = [](counting_scheduler scheduler) {
-    return internal::resident_scheduler<counting_scheduler>{ scheduler };
+    return internal::stage_context<counting_scheduler, true>{ scheduler };
 };
 
-// A resident scheduler is a scheduler like the one it wraps.
 static_assert(
-    execution::scheduler<internal::resident_scheduler<counting_scheduler>>);
+    !execution::scheduler<internal::stage_context<counting_scheduler, true>>);
 
 int runs = 0;
 void run_a() { ++runs; }
@@ -154,7 +153,21 @@ void test_throttling_only_applies_to_high_frequency_stages() {
     require(runs == 2);
 }
 
+void test_world_clock_advances_when_no_system_is_due() {
+    constexpr auto desc = world_desc | execute<tick_rate<2>> |
+                          add_systems<update, { &run_a, tick_rate<1> }>;
+    run_envs_for<alloc_t, desc> envs;
+    const auto time = _time_point_t{};
+    runs            = 0;
+    require(hops_of<update>(envs, time, plain) == 1);
+    require(hops_of<update>(envs, time + 750ms, plain) == 0);
+    require(hops_of<update>(envs, time + 1000ms, plain) == 0);
+    require(hops_of<update>(envs, time + 1250ms, plain) == 1);
+    require(runs == 2);
+}
+
 extern "C++" int main() {
+    test_world_clock_advances_when_no_system_is_due();
     test_a_resident_stage_starts_inline();
     test_only_the_last_world_of_a_group_starts_inline();
     test_a_stage_with_nothing_due_is_not_started();

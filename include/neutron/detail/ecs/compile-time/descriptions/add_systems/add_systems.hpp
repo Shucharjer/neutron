@@ -31,7 +31,7 @@ public:
     static_assert(
         system_graph<_add_systems_t>::acyclic,
         ATOM_LITERAL(
-            "there is a dependency loop. please check the use of 'before' and 'after'"));
+            "there is a dependency loop between systems in this stage"));
 
     template <typename Desc>
     consteval auto operator()(Desc) const noexcept {

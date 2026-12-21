@@ -8,8 +8,8 @@ namespace neutron {
 /**
  * @brief System parameter that cancels what follows the system taking it.
  *
- * The systems of the same stage run that depend on it, directly or not, are
- * skipped; that is not an error. Systems that do not depend on it, other
+ * Ordinary dependents in this stage are skipped transitively. A matching
+ * `when_stopped` handler may run. Systems that do not depend on it, other
  * stages and the frame loop of the runtime are not affected: whether the
  * runtime keeps running is up to the payload.
  */

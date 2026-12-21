@@ -14,7 +14,6 @@
 #include "neutron/detail/ecs/compile-time/queries.hpp"
 #include "neutron/detail/ecs/concepts/stage.hpp"
 #include "neutron/detail/ecs/core/command_buffer.hpp"
-#include "neutron/detail/ecs/runtime/conditional_sender.hpp"
 #include "neutron/detail/ecs/runtime/tasks.hpp"
 #include "neutron/detail/execution/core.hpp"
 #include "neutron/detail/memory/rebind_alloc.hpp"
@@ -105,7 +104,7 @@ public:
     world_state& operator=(const world_state&) = delete;
 
     /// @brief Runs the systems of `Stage` of `world` as a sender.
-    template <stage Stage, typename World, execution::scheduler Scheduler>
+    template <stage Stage, typename World, internal::stage_source Scheduler>
     ATOM_ATTRS(ATOM_NODISCARD)
     execution::sender auto run(
         World& world, Scheduler scheduler,
@@ -115,19 +114,9 @@ public:
             std::remove_reference_t<decltype(tasks)>::plan::count == 0) {
             return execution::just();
         } else {
-            auto sender = tasks.run(world, buffers_, scheduler, time);
-            if constexpr (
-                is_hifreq_stage(Stage) &&
-                get_forward_tick_rate(Descriptor{}) != 0.0) {
-                return internal::conditional_sender{
-                    tasks.clock.due(time, this->get_tick_interval()),
-                    std::move(sender) | execution::then([&tasks, time] {
-                        tasks.clock.complete(time);
-                    }),
-                };
-            } else {
-                return sender;
-            }
+            return tasks.run(
+                world, buffers_, std::move(scheduler), time,
+                tasks.clock.due(time, this->get_tick_interval()));
         }
     }
 

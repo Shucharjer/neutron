@@ -6,7 +6,6 @@
     #include <atomic>
     #include <chrono>
     #include <concepts>
-    #include <coroutine>
     #include <cstddef>
     #include <exception>
     #include <memory>
@@ -18,6 +17,7 @@
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
 #include "neutron/detail/ecs/compile-time/queries.hpp"
 #include "neutron/detail/ecs/core/world_accessor.hpp"
+#include "neutron/detail/ecs/runtime/frame_hop.hpp"
 #include "neutron/detail/ecs/runtime/run_env.hpp"
 #include "neutron/detail/ecs/runtime/timer.hpp"
 #include "neutron/detail/execution/core.hpp" // IWYU pragma: keep
@@ -67,165 +67,43 @@ struct _frame_loop_context {
 
 using _frame_loop = execution::task<void, _frame_loop_context>;
 
-/**
- * @brief Completes on `Scheduler`, or on `Fallback` if the scheduler
- * completed inline; an error or a stop of either completes with
- * an exception pointer.
- *
- * Resume directly on the completing thread, even if `start` has not yet
- * returned. A generic sender awaiter may resume on the caller instead.
- * Only completion on the same stack needs the fallback to bound recursion.
- */
-template <typename Scheduler, typename Fallback>
-class _frame_hop {
-    class _awaiter {
-        inline static thread_local _awaiter* starting_ = nullptr;
-
-        // Completes the frame loop, unless the hop (`OfFallback` false)
-        // completed inline.
-        template <bool OfFallback>
-        struct _receiver {
-            using receiver_concept = execution::receiver_tag;
-            _awaiter* op;
-
-            auto get_env() const noexcept { return execution::env<>{}; }
-
-            void set_value() && noexcept {
-                if constexpr (!OfFallback) {
-                    if (starting_ == op) {
-                        starting_ = nullptr;
-                        return;
-                    }
-                }
-                op->continuation_.resume();
-            }
-
-            template <typename Error>
-            void set_error(Error&& error) && noexcept {
-                if constexpr (
-                    std::same_as<
-                        std::remove_cvref_t<Error>, std::exception_ptr>) {
-                    op->error_ = std::forward<Error>(error);
-                } else {
-                    op->error_ =
-                        std::make_exception_ptr(std::forward<Error>(error));
-                }
-                op->continuation_.resume();
-            }
-
-            void set_stopped() && noexcept {
-                std::move(*this).set_error(
-                    std::runtime_error(
-                        "a frame loop was cancelled by its scheduler"));
-            }
-        };
-
-        using _hop_op_t      = decltype(execution::connect(
-            execution::schedule(std::declval<Scheduler&>()),
-            std::declval<_receiver<false>>()));
-        using _fallback_op_t = decltype(execution::connect(
-            execution::schedule(std::declval<Fallback&>()),
-            std::declval<_receiver<true>>()));
-
-    public:
-        _awaiter(Scheduler scheduler, Fallback fallback)
-            : hop_(
-                  execution::connect(
-                      execution::schedule(scheduler),
-                      _receiver<false>{ this })),
-              fallback_(std::move(fallback)) {}
-
-        _awaiter(const _awaiter&)            = delete;
-        _awaiter& operator=(const _awaiter&) = delete;
-
-        ~_awaiter() {
-            if (fallback_live_) {
-                fallback_op_.value.~_fallback_op_t();
-            }
-        }
-
-        static constexpr bool await_ready() noexcept { return false; }
-
-        void await_suspend(std::coroutine_handle<> continuation) noexcept {
-            continuation_  = continuation;
-            auto* previous = std::exchange(starting_, this);
-            execution::start(hop_);
-            if (std::exchange(starting_, previous) != nullptr) {
-                return;
-            }
-            ::new (static_cast<void*>(std::addressof(fallback_op_.value)))
-                _fallback_op_t(
-                    execution::connect(
-                        execution::schedule(fallback_),
-                        _receiver<true>{ this }));
-            fallback_live_ = true;
-            execution::start(fallback_op_.value);
-        }
-
-        std::exception_ptr await_resume() noexcept { return std::move(error_); }
-
-    private:
-        std::coroutine_handle<> continuation_;
-        std::exception_ptr error_;
-        _hop_op_t hop_;
-        Fallback fallback_;
-        bool fallback_live_ = false;
-        _op_storage<_fallback_op_t> fallback_op_;
-    };
-
-public:
-    using sender_concept = execution::sender_tag;
-
-    _frame_hop(Scheduler scheduler, Fallback fallback) noexcept
-        : scheduler_(std::move(scheduler)), fallback_(std::move(fallback)) {}
-
-    template <typename Promise>
-    auto as_awaitable(Promise&) && {
-        return _awaiter{ std::move(scheduler_), std::move(fallback_) };
-    }
-
-private:
-    Scheduler scheduler_;
-    Fallback fallback_;
-};
-
 template <typename Env>
 struct _env_traits {
-    static constexpr std::size_t worlds = std::tuple_size_v<Env>;
-
-    template <std::size_t... Is>
-    static consteval bool _any_events(std::index_sequence<Is...>) noexcept {
-        return (
-            false || ... ||
-            get_enabled_events(
-                typename std::tuple_element_t<Is, Env>::descriptor_type{}));
+private:
+    template <typename Query>
+    static consteval bool _any(Query query) {
+        return [query]<std::size_t... Is>(std::index_sequence<Is...>) {
+            return (
+                query(
+                    typename std::tuple_element_t<
+                        Is, Env>::descriptor_type{}) ||
+                ...);
+        }(std::make_index_sequence<std::tuple_size_v<Env>>{});
     }
 
-    template <std::size_t... Is>
-    static consteval bool _any_render(std::index_sequence<Is...>) noexcept {
-        return (
-            false || ... ||
-            get_enabled_render(
-                typename std::tuple_element_t<Is, Env>::descriptor_type{}));
-    }
+public:
+    static constexpr bool events    = _any([](auto desc) {
+        return get_enabled_events(desc);
+    });
+    static constexpr bool render    = _any([](auto desc) {
+        return get_enabled_render(desc);
+    });
+    static constexpr bool throttled = !_any([](auto desc) {
+        return get_forward_tick_rate(desc) == 0.0;
+    });
 
-    template <std::size_t... Is>
-    static consteval bool _any_throttled(std::index_sequence<Is...>) noexcept {
-        return (
-            false || ... ||
-            (get_forward_tick_rate(
-                 typename std::tuple_element_t<Is, Env>::descriptor_type{}) !=
-             0.0));
+    static constexpr bool redispatch(std::size_t environments) noexcept {
+        return environments > 1 && !events && !render;
     }
-
-    static constexpr bool events =
-        _any_events(std::make_index_sequence<worlds>());
-    static constexpr bool render =
-        _any_render(std::make_index_sequence<worlds>());
-    /// @brief Whether a world of the env has a tick rate.
-    static constexpr bool throttled =
-        _any_throttled(std::make_index_sequence<worlds>());
 };
+
+template <typename... Envs>
+consteval bool _needs_frame_timer(std::type_identity<run_envs<Envs...>>) {
+    return (
+        (_env_traits<Envs>::throttled ||
+         _env_traits<Envs>::redispatch(sizeof...(Envs))) ||
+        ...);
+}
 
 template <auto... Worlds>
 consteval bool _features_are_unique() noexcept {
@@ -272,7 +150,7 @@ class runtime {
         "at most one world may enable_events and at most one enable_render");
 
     using _run_envs_t = run_envs_for<Alloc, Worlds...>;
-    using _resident_t = internal::resident_scheduler<Scheduler>;
+    using _resident_t = internal::stage_context<Scheduler, true>;
     using _main_t =
         decltype(std::declval<execution::run_loop&>().get_scheduler());
     using _clock_t    = _time_point_t::clock;
@@ -287,8 +165,8 @@ class runtime {
         (false || ... || get_enabled_events(Worlds));
     // The timer serves the poll loop and the tick rates of the worlds.
     static constexpr bool _needs_timer =
-        !_has_events_env || _env_count > 1 ||
-        (false || ... || (get_forward_tick_rate(Worlds) != 0.0));
+        !_has_events_env ||
+        internal::_needs_frame_timer(std::type_identity<_run_envs_t>{});
     static constexpr auto _poll_interval = std::chrono::milliseconds{ 1 };
 
     struct _no_timer {};
@@ -306,7 +184,10 @@ class runtime {
             rt->_loop_ended();
         }
 
-        void set_stopped() && noexcept { rt->_loop_ended(); }
+        void set_stopped() && noexcept {
+            rt->stop_.request_stop();
+            rt->_loop_ended();
+        }
     };
 
     using _op_t = decltype(execution::connect(
@@ -389,35 +270,24 @@ private:
         stop_.request_stop();
     }
 
-    /// @brief Records an error of `sender`, and flags it in `failed`.
-    template <execution::sender Sender>
-    auto _recorded(Sender&& sender, bool& failed) {
-        return std::forward<Sender>(sender) |
-               execution::upon_error(
-                   [this, &failed](std::exception_ptr error) noexcept {
-                       failed = true;
-                       _record(std::move(error));
-                   });
-    }
-
     void _loop_ended() noexcept {
         if (active_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
             loop_->finish();
         }
     }
 
-    /// @brief Runs `fn` on the main thread; an exception is recorded.
-    template <typename Fn>
-    auto _on_main(_main_t main, Fn fn, bool& failed) {
-        return _recorded(
-            execution::schedule(main) | execution::then(std::move(fn)), failed);
+    template <execution::sender Sender>
+    static auto _checked(Sender&& sender) {
+        return std::forward<Sender>(sender) | execution::upon_stopped([] {
+                   throw std::runtime_error(
+                       "a runtime operation was cancelled by its scheduler");
+               });
     }
 
-    /// @brief Runs a stage of every world of `env`; an exception is recorded.
-    template <stage Stage, typename Env, execution::scheduler StageScheduler>
-    auto _stage(
-        Env& env, StageScheduler scheduler, _time_point_t time, bool& failed) {
-        return _recorded(env.template run<Stage>(scheduler, time), failed);
+    template <typename Fn>
+    static auto _on_main(_main_t main, Fn fn) {
+        return _checked(
+            execution::schedule(main) | execution::then(std::move(fn)));
     }
 
     /// @brief The interval between the frames of `env`: the smallest
@@ -429,12 +299,7 @@ private:
             const std::array<duration, sizeof...(Ws)> intervals{
                 env.template params<Ws>().get_tick_interval()...
             };
-            const bool unthrottled =
-                std::ranges::any_of(intervals, [](duration interval) {
-                    return interval.count() == 0.0;
-                });
-            return unthrottled ? duration::zero()
-                               : (std::ranges::min)(intervals);
+            return (std::ranges::min)(intervals);
         }(std::make_index_sequence<std::tuple_size_v<Env>>());
     }
 
@@ -443,134 +308,96 @@ private:
         using enum stage;
         using traits = internal::_env_traits<Env>;
 
-        bool failed      = false;
         auto time        = _clock_t::now();
         const auto token = stop_.get_token();
-        // Once the frame loop is on the scheduler, a stage starts inline.
         const _resident_t resident{ scheduler_ };
 
-        // Each of these stages hops onto the scheduler itself.
-        co_await _stage<prestartup>(env, scheduler_, time, failed);
-        if (!failed) {
-            co_await _stage<startup>(env, scheduler_, time, failed);
-        }
-        if (!failed) {
-            co_await _stage<poststartup>(env, scheduler_, time, failed);
-        }
-        if (!failed) {
-            co_await _stage<first>(env, scheduler_, time, failed);
-        }
+        ATOM_TRY {
+            co_await _checked(env.template run<prestartup>(scheduler_, time));
+            co_await _checked(env.template run<startup>(scheduler_, time));
+            co_await _checked(env.template run<poststartup>(scheduler_, time));
+            co_await _checked(env.template run<first>(scheduler_, time));
 
-        while (!failed && !token.stop_requested()) {
-            if constexpr (traits::events) {
-                bool skip = false;
-                co_await _on_main(
-                    main,
-                    [this, &skip] {
+            while (!token.stop_requested()) {
+                if constexpr (traits::events) {
+                    bool skip = false;
+                    co_await _on_main(main, [this, &skip] {
                         if (!payload_->is_running()) {
                             stop_.request_stop();
                         } else {
                             skip = payload_->poll_events();
                         }
-                    },
-                    failed);
-                if (failed || token.stop_requested()) {
-                    break;
+                    });
+                    if (token.stop_requested()) {
+                        break;
+                    }
+                    if (skip) {
+                        continue;
+                    }
                 }
-                if (skip) {
-                    continue;
-                }
-            }
-            if (auto error =
-                    co_await internal::_frame_hop{ scheduler_, main }) {
-                _record(std::move(error));
-                break;
-            }
 
-            time = _clock_t::now();
-            co_await _stage<events>(env, resident, time, failed);
-            if (!failed) {
-                co_await _stage<preupdate>(env, resident, time, failed);
-            }
-            if (!failed) {
-                co_await _stage<update>(env, resident, time, failed);
-            }
-            if (!failed) {
-                co_await _stage<postupdate>(env, resident, time, failed);
-            }
-            if constexpr (traits::render) {
-                bool began = false;
-                if (!failed) {
-                    co_await _on_main(
-                        main,
-                        [this, &began] {
-                            payload_->render_begin();
-                            began = true;
-                        },
-                        failed);
-                }
-                if (!failed) {
-                    // Hops off the main thread itself.
-                    co_await _stage<render>(env, scheduler_, time, failed);
-                }
-                if (began) {
-                    // Paired with render_begin even if the stage failed.
-                    bool end_failed = false;
-                    co_await _on_main(
-                        main,
-                        [this] {
-                            payload_->render_end();
-                        },
-                        end_failed);
-                    failed = failed || end_failed;
-                }
-            }
-            if (failed) {
-                break;
-            }
+                co_await internal::_frame_hop{ scheduler_, main };
+                time = _clock_t::now();
+                co_await _checked(env.template run<events>(resident, time));
+                co_await _checked(env.template run<preupdate>(resident, time));
+                co_await _checked(env.template run<update>(resident, time));
+                co_await _checked(env.template run<postupdate>(resident, time));
 
-            constexpr bool redispatch =
-                _env_count > 1 && !traits::events && !traits::render;
-            if constexpr (redispatch || traits::throttled) {
-                const auto interval = _frame_interval(env);
-                const auto deadline =
-                    time +
-                    std::chrono::duration_cast<_clock_t::duration>(interval);
-                if constexpr (redispatch) {
-                    co_await timer_->dispatch_at(deadline, token);
-                } else if (interval.count() != 0.0) {
-                    co_await timer_->sleep_until(deadline, token);
+                if constexpr (traits::render) {
+                    co_await _on_main(main, [this] {
+                        payload_->render_begin();
+                    });
+                    ATOM_TRY {
+                        co_await _checked(
+                            env.template run<render>(scheduler_, time));
+                    }
+                    ATOM_CATCH(...) { _record(std::current_exception()); }
+                    co_await _on_main(main, [this] {
+                        payload_->render_end();
+                    });
+                }
+
+                constexpr bool redispatch = traits::redispatch(_env_count);
+                if constexpr (redispatch || traits::throttled) {
+                    const auto interval = _frame_interval(env);
+                    const auto deadline =
+                        time + std::chrono::duration_cast<_clock_t::duration>(
+                                   interval);
+                    if constexpr (redispatch) {
+                        co_await timer_->dispatch_at(deadline, token);
+                    } else if (interval.count() != 0.0) {
+                        co_await timer_->sleep_until(deadline, token);
+                    }
                 }
             }
         }
+        ATOM_CATCH(...) { _record(std::current_exception()); }
 
-        // Every loop ends with `last` and `shutdown`, even after a failure.
         stop_.request_stop();
-        time              = _clock_t::now();
-        bool last_failed  = false;
-        bool final_failed = false;
-        co_await _stage<last>(env, scheduler_, time, last_failed);
-        co_await _stage<shutdown>(env, scheduler_, time, final_failed);
+        time = _clock_t::now();
+        ATOM_TRY {
+            co_await _checked(env.template run<last>(scheduler_, time));
+        }
+        ATOM_CATCH(...) { _record(std::current_exception()); }
+        ATOM_TRY {
+            co_await _checked(env.template run<shutdown>(scheduler_, time));
+        }
+        ATOM_CATCH(...) { _record(std::current_exception()); }
     }
 
-    // Without an events world, `is_running()` has no frame to be checked in.
     _frame_loop _poll_loop(_main_t main) {
-        bool failed      = false;
         const auto token = stop_.get_token();
-        while (!failed && !token.stop_requested()) {
+        while (!token.stop_requested()) {
             co_await timer_->sleep_until(
                 _clock_t::now() + _poll_interval, token);
             if (token.stop_requested()) {
                 break;
             }
-            co_await _on_main(
-                main,
-                [this] {
-                    if (!payload_->is_running()) {
-                        stop_.request_stop();
-                    }
-                },
-                failed);
+            co_await _on_main(main, [this] {
+                if (!payload_->is_running()) {
+                    stop_.request_stop();
+                }
+            });
         }
     }
 

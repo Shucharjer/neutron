@@ -311,10 +311,36 @@ template <stage Stage, auto... Requires>
 inline constexpr add_systems_t<Stage, Requires...> add_systems;
 ```
 
-目前计划支持的约束包括 `before`, `after`, `tick_rate` 和 `invoke_parallel`.
-
 ##### `before` 与 `after`
 
+`before<&B>` 让当前系统先于 `B` 执行。`after<&A>` 让当前系统等待 `A`。系统调用
+`stop_request::request_stop()` 后，本次阶段运行中直接或间接依赖它的普通系统都会跳过。
+无依赖的系统和后续阶段不受这次停止影响。
+
+##### `when_stopped` 与 `when_error`
+
+```cpp
+void load(neutron::stop_request stop);
+void validate();
+void publish();
+void on_cancel();
+void recover();
+
+constexpr auto desc = neutron::world_desc | neutron::add_systems<
+    neutron::stage::update, &load,
+    { &validate, neutron::after<&load> },
+    { &publish, neutron::after<&validate> },
+    { &on_cancel, neutron::when_stopped<&load> },
+    { &recover, neutron::when_error<&load, &validate> }>;
+```
+
+条件约束会建立同一阶段内的依赖。处理系统等待所有前驱结束，任一指定系统匹配时执行一次。
+额外的普通依赖仍需满足。被跳过的系统不会触发停止或异常处理。
+
+- `load` 请求停止时，执行 `on_cancel`，跳过 `validate` 和 `publish`。
+- `load` 或 `validate` 抛出异常时，执行 `recover`。处理成功后，阶段不再向外报告对应异常。
+  如果没有处理系统成功执行，阶段仍会报告错误。
+- 处理成功后可以通过 `after<&recover>` 继续执行恢复分支。原有普通分支中已跳过的系统不会重新运行。
 
 
 ##### `tick_rate`

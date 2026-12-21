@@ -38,4 +38,22 @@ inline constexpr bool as_system_requirement<tick_rate_t<Ticks>> = true;
 template <>
 inline constexpr bool as_system_requirement<individual_t> = true;
 
+template <auto... Fn>
+struct when_stopped_t {};
+/// @brief Runs once if any named system requested a stop.
+ATOM_EXPORT template <auto... Fn>
+requires(sizeof...(Fn) != 0)
+inline constexpr when_stopped_t<Fn...> when_stopped;
+template <auto... Fn>
+inline constexpr bool as_system_requirement<when_stopped_t<Fn...>> = true;
+
+template <auto... Fn>
+struct when_error_t {};
+/// @brief Runs once on any named failure and consumes it on success.
+ATOM_EXPORT template <auto... Fn>
+requires(sizeof...(Fn) != 0)
+inline constexpr when_error_t<Fn...> when_error;
+template <auto... Fn>
+inline constexpr bool as_system_requirement<when_error_t<Fn...>> = true;
+
 } // namespace neutron

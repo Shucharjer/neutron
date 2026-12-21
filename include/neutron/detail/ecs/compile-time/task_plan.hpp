@@ -35,7 +35,7 @@ struct task_plan<_add_systems_t<Stage, Specs...>> {
     static_assert(
         graph_builder<_add_systems_t<Stage, Specs...>>::references_resolved(),
         ATOM_LITERAL(
-            "before() or after() references a system that was not added to this stage"));
+            "a dependency references a system that was not added to this stage"));
     static_assert(report_stage_conflict<
                   find_stage_conflict<Stage, Specs...>(), Specs...>());
 
@@ -177,6 +177,42 @@ struct task_plan<_add_systems_t<Stage, Specs...>> {
     static constexpr auto preds        = graph::in_degrees;
     static constexpr auto succ_offsets = graph::successor_offsets;
     static constexpr auto succs        = graph::successors;
+
+    struct _trigger {
+        _index_t source;
+        _index_t handler;
+        bool stopped;
+        bool error;
+    };
+
+    static constexpr auto triggers = [] {
+        using builder = graph_builder<_add_systems_t<Stage, Specs...>>;
+        struct table {
+            std::array<_index_t, count + 1> offsets{};
+            std::array<_trigger, graph::edge_count> edges{};
+            std::array<_index_t, count> error_slot{};
+            std::size_t errors = 0;
+            std::size_t size   = 0;
+        } result;
+        result.error_slot.fill(npos);
+        for (_index_t handler = 0; handler < count; ++handler) {
+            for (auto source : graph::predecessors[handler]) {
+                const auto condition = builder::condition(handler, source);
+                if (!condition.stopped && !condition.error) {
+                    continue;
+                }
+                result.edges[result.size++] = { static_cast<_index_t>(source),
+                                                handler, condition.stopped,
+                                                condition.error };
+                if (condition.error && result.error_slot[source] == npos) {
+                    result.error_slot[source] =
+                        static_cast<_index_t>(result.errors++);
+                }
+            }
+            result.offsets[handler + 1] = static_cast<_index_t>(result.size);
+        }
+        return result;
+    }();
 
     /// @brief Systems without predecessors, ascending; `root_count` are valid.
     static constexpr auto _roots = [] {

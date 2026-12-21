@@ -342,6 +342,46 @@ void test_error_skips_successors_and_reaches_the_receiver() {
     require(error_successors == 0);
 }
 
+void test_error_handler_joins_parallel_sources_once() {
+    static std::atomic<int> completed_sources{ 0 };
+    static int handled_runs = 0;
+    struct systems {
+        static void first_source() {
+            ++completed_sources;
+            throw std::runtime_error("first");
+        }
+        static void second_source() {
+            ++completed_sources;
+            if (handled_runs % 2 == 0) {
+                throw std::runtime_error("second");
+            }
+        }
+        static void handle_sources() {
+            ++handled_runs;
+            require(completed_sources == 2 * handled_runs);
+        }
+    };
+    constexpr auto fragment = add_systems<
+        update,
+        { &systems::handle_sources,
+          when_error<&systems::first_source, &systems::second_source> }>;
+    static_assert(!graph_builder<
+                  std::remove_cv_t<decltype(fragment)>>::references_resolved());
+    constexpr auto desc = world_desc |
+                          add_systems<
+                              update, &systems::first_source,
+                              { &systems::second_source, individual }> |
+                          fragment;
+    run_envs_for<alloc_t, desc> envs;
+    thread_pool pool(2);
+    constexpr int frames = 60;
+    for (int frame = 1; frame <= frames; ++frame) {
+        require(
+            this_thread::sync_wait(envs.run<update>(pool.get_scheduler(), {})));
+        require(handled_runs == frame);
+    }
+}
+
 void test_stop_request_cancels_the_run() {
     constexpr auto desc = world_desc | execute<tick_rate<1>> |
                           add_systems<update, &count_execution>;
@@ -869,6 +909,7 @@ extern "C++" int main() {
     test_join_waits_for_individual_and_grouped_predecessors();
     test_dynamic_tick_rates_can_be_changed_at_runtime();
     test_error_skips_successors_and_reaches_the_receiver();
+    test_error_handler_joins_parallel_sources_once();
     test_stop_request_cancels_the_run();
     test_only_forks_and_individual_systems_are_dispatched();
     test_independent_systems_run_in_parallel();

@@ -2,6 +2,7 @@
 #pragma once
 #ifndef ATOM_BUILDING_MODULE
     #include <chrono>
+    #include <concepts>
     #include <cstddef>
     #include <memory>
     #include <tuple>
@@ -34,22 +35,25 @@ concept run_env = requires(T& env) {
 ATOM_EXPORT template <std::size_t GroupId, typename... Worlds>
 class run_env_for_group;
 
-template <std::size_t GroupId, typename World>
-class alignas(hdi_size) run_env_for_group<GroupId, World> {
+namespace internal {
+
+template <typename World, typename Policy>
+class _single_world_env {
 public:
-    using policy_type     = group_t<GroupId>;
+    using policy_type     = Policy;
     using descriptor_type = World::descriptor_type;
     using allocator_type  = World::allocator_type;
     using archetype       = World::archetype;
     using command_buffer  = World::command_buffer;
 
     template <typename Alloc = allocator_type>
-    run_env_for_group(const Alloc& alloc = {}, std::size_t parallelism = 1)
+    explicit(std::same_as<Policy, individual_t>)
+        _single_world_env(const Alloc& alloc = {}, std::size_t parallelism = 1)
         : world_(alloc), state_(alloc, parallelism) {}
 
     template <typename Alloc>
-    explicit run_env_for_group(internal::run_env_config<Alloc> config)
-        : run_env_for_group(config.alloc, config.parallelism) {}
+    explicit _single_world_env(run_env_config<Alloc> config)
+        : _single_world_env(config.alloc, config.parallelism) {}
 
     template <std::size_t Index>
     requires(Index == 0)
@@ -64,7 +68,7 @@ public:
         return state_;
     }
 
-    template <stage Stage, execution::scheduler Scheduler>
+    template <stage Stage, internal::stage_source Scheduler>
     ATOM_ATTRS(ATOM_NODISCARD)
     execution::sender auto run(Scheduler scheduler, _time_point_t time) & {
         return state_.template run<Stage>(world_, scheduler, time);
@@ -73,6 +77,16 @@ public:
 private:
     World world_;
     world_state<descriptor_type, allocator_type> state_;
+};
+
+} // namespace internal
+
+template <std::size_t GroupId, typename World>
+class alignas(hdi_size) run_env_for_group<GroupId, World> :
+    public internal::_single_world_env<World, group_t<GroupId>> {
+public:
+    using internal::_single_world_env<
+        World, group_t<GroupId>>::_single_world_env;
 };
 
 template <std::size_t GroupId, typename World, typename... Others>
@@ -113,7 +127,7 @@ public:
 
     /// @brief Runs a stage of every world in the group; the worlds run in
     /// parallel and the sender completes when all of them are done.
-    template <stage Stage, execution::scheduler Scheduler>
+    template <stage Stage, internal::stage_source Scheduler>
     ATOM_ATTRS(ATOM_NODISCARD)
     execution::sender auto run(Scheduler scheduler, _time_point_t time) & {
         return [this, &scheduler,
@@ -121,8 +135,8 @@ public:
             return execution::when_all(
                 states_.template get<Is>().template run<Stage>(
                     get<Is>(),
-                    internal::_started_together<Is == sizeof...(Others)>(
-                        scheduler),
+                    internal::stage_context{ scheduler }
+                        .template for_child<Is == sizeof...(Others)>(),
                     time)...);
         }(std::index_sequence_for<World, Others...>{});
     }
@@ -147,45 +161,10 @@ private:
 };
 
 ATOM_EXPORT template <typename World>
-class alignas(hdi_size) run_env_for_individual {
+class alignas(hdi_size) run_env_for_individual :
+    public internal::_single_world_env<World, individual_t> {
 public:
-    using policy_type     = individual_t;
-    using descriptor_type = World::descriptor_type;
-    using allocator_type  = World::allocator_type;
-    using archetype       = World::archetype;
-    using command_buffer  = World::command_buffer;
-
-    template <typename Alloc = allocator_type>
-    explicit run_env_for_individual(
-        const Alloc& alloc = {}, std::size_t parallelism = 1)
-        : world_(alloc), state_(alloc, parallelism) {}
-
-    template <typename Alloc>
-    explicit run_env_for_individual(internal::run_env_config<Alloc> config)
-        : run_env_for_individual(config.alloc, config.parallelism) {}
-
-    template <std::size_t Index>
-    requires(Index == 0)
-    auto& get() & noexcept {
-        return world_;
-    }
-
-    /// @brief The state the world runs with, e.g. its tick rate.
-    template <std::size_t Index>
-    requires(Index == 0)
-    auto& params() & noexcept {
-        return state_;
-    }
-
-    template <stage Stage, execution::scheduler Scheduler>
-    ATOM_ATTRS(ATOM_NODISCARD)
-    execution::sender auto run(Scheduler scheduler, _time_point_t time) & {
-        return state_.template run<Stage>(world_, scheduler, time);
-    }
-
-private:
-    World world_;
-    world_state<descriptor_type, allocator_type> state_;
+    using internal::_single_world_env<World, individual_t>::_single_world_env;
 };
 
 template <typename Alloc, typename Envs, auto... Worlds>
@@ -203,8 +182,8 @@ struct _run_envs_for_impl<Alloc, type_list<Envs...>, World, Others...> {
     using descriptor_t = std::remove_cvref_t<decltype(World)>;
     using world_t      = basic_world<descriptor_t, Alloc>;
     using env_t        = std::conditional_t<
-        is_individual, run_env_for_individual<world_t>,
-        run_env_for_group<group_id, world_t>>;
+               is_individual, run_env_for_individual<world_t>,
+               run_env_for_group<group_id, world_t>>;
 
     using type =
         _run_envs_for_impl<Alloc, type_list<Envs..., env_t>, Others...>::type;
@@ -276,7 +255,7 @@ public:
     template <typename Alloc = allocator_type>
     explicit run_envs(const Alloc& = {}, std::size_t = 1) {}
 
-    template <stage Stage, execution::scheduler Scheduler>
+    template <stage Stage, internal::stage_source Scheduler>
     ATOM_ATTRS(ATOM_NODISCARD)
     execution::sender
         auto run(Scheduler, _time_point_t = _time_point_t::clock::now()) & {
@@ -298,7 +277,7 @@ public:
         : run_envs(
               std::index_sequence_for<Env, Others...>{}, alloc, parallelism) {}
 
-    template <stage Stage, execution::scheduler Scheduler>
+    template <stage Stage, internal::stage_source Scheduler>
     ATOM_ATTRS(ATOM_NODISCARD)
     execution::sender auto run(
         Scheduler scheduler,
@@ -310,8 +289,8 @@ public:
                        std::index_sequence<Indices...>) {
                 return execution::when_all(
                     std::get<Indices>(*this).template run<Stage>(
-                        internal::_started_together<
-                            Indices == sizeof...(Others)>(scheduler),
+                        internal::stage_context{ scheduler }
+                            .template for_child<Indices == sizeof...(Others)>(),
                         time)...);
             }(std::index_sequence_for<Env, Others...>{});
         }
