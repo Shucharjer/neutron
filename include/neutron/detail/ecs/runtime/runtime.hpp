@@ -35,12 +35,6 @@ concept scheduler_provider = requires(Sp& sp) {
     { sp.get_scheduler() } -> execution::scheduler;
 };
 
-ATOM_EXPORT template <typename Sp>
-concept parallelism_scheduler_provider =
-    scheduler_provider<Sp> && requires(const Sp& sp) {
-        { sp.available_parallelism() } noexcept -> std::unsigned_integral;
-    };
-
 /**
  * @brief Hooks of the application, all called on the thread running
  * `runtime::run()`.
@@ -108,9 +102,9 @@ class _frame_hop {
 
             template <typename Error>
             void set_error(Error&& error) && noexcept {
-                if constexpr (std::same_as<
-                                  std::remove_cvref_t<Error>,
-                                  std::exception_ptr>) {
+                if constexpr (
+                    std::same_as<
+                        std::remove_cvref_t<Error>, std::exception_ptr>) {
                     op->error_ = std::forward<Error>(error);
                 } else {
                     op->error_ =
@@ -270,15 +264,15 @@ consteval bool _features_are_unique() noexcept {
  * before `run()` rethrows the first exception, if any.
  */
 ATOM_EXPORT template <
-    scheduler_provider Sp, run_payload Payload, typename Alloc, auto... Worlds>
+    execution::scheduler Scheduler, run_payload Payload, typename Alloc,
+    auto... Worlds>
 class runtime {
     static_assert(
         internal::_features_are_unique<Worlds...>(),
         "at most one world may enable_events and at most one enable_render");
 
-    using _run_envs_t  = run_envs_for<Alloc, Worlds...>;
-    using _scheduler_t = decltype(std::declval<Sp&>().get_scheduler());
-    using _resident_t  = internal::resident_scheduler<_scheduler_t>;
+    using _run_envs_t = run_envs_for<Alloc, Worlds...>;
+    using _resident_t = internal::resident_scheduler<Scheduler>;
     using _main_t =
         decltype(std::declval<execution::run_loop&>().get_scheduler());
     using _clock_t    = _time_point_t::clock;
@@ -320,8 +314,14 @@ class runtime {
 
 public:
     template <typename Al = Alloc>
+    constexpr runtime(
+        Scheduler scheduler, Payload* payload, const Al& alloc = {})
+        : alloc_(alloc), payload_(payload), scheduler_(std::move(scheduler)) {}
+
+    template <scheduler_provider Sp, typename Al = Alloc>
+    requires(!execution::scheduler<Sp>)
     constexpr runtime(Sp& sp, Payload* payload, const Al& alloc = {})
-        : alloc_(alloc), payload_(payload), sp_(sp) {}
+        : runtime(sp.get_scheduler(), payload, alloc) {}
 
     runtime(const runtime&)            = delete;
     runtime& operator=(const runtime&) = delete;
@@ -338,20 +338,7 @@ public:
         }
         ran_ = true;
 
-        const std::size_t parallelism = [&] {
-            if constexpr (
-                (false || ... ||
-                 internal::dynamic_command_buffers<
-                     std::remove_cvref_t<decltype(Worlds)>>) &&
-                parallelism_scheduler_provider<Sp>) {
-                return (std::max)(std::size_t{ 1 },
-                                  static_cast<std::size_t>(
-                                      sp_.available_parallelism()));
-            } else {
-                return std::size_t{ 1 };
-            }
-        }();
-        _run_envs_t envs{ alloc_, parallelism };
+        _run_envs_t envs{ alloc_ };
 
         execution::run_loop loop;
         std::conditional_t<_needs_timer, _timer_t, _no_timer> timer;
@@ -362,20 +349,19 @@ public:
         active_.store(
             _env_count + (_has_events_env ? 0 : 1), std::memory_order_relaxed);
 
-        const auto scheduler = sp_.get_scheduler();
-        const auto main      = loop.get_scheduler();
+        const auto main = loop.get_scheduler();
         // The operations are built in place: they can be neither copied nor
         // moved.
         auto ops = [&]<std::size_t... Is>(std::index_sequence<Is...>) {
             if constexpr (_has_events_env) {
                 return std::array<_op_t, _env_count>{ execution::connect(
-                    _env_loop(std::get<Is>(envs), scheduler, main),
+                    _env_loop(std::get<Is>(envs), main),
                     _done_receiver{ this })... };
             } else {
                 // `is_running()` has no frame to be checked in: poll it.
                 return std::array<_op_t, _env_count + 1>{
                     execution::connect(
-                        _env_loop(std::get<Is>(envs), scheduler, main),
+                        _env_loop(std::get<Is>(envs), main),
                         _done_receiver{ this })...,
                     execution::connect(_poll_loop(main), _done_receiver{ this })
                 };
@@ -428,9 +414,9 @@ private:
     }
 
     /// @brief Runs a stage of every world of `env`; an exception is recorded.
-    template <stage Stage, typename Env, typename Scheduler>
+    template <stage Stage, typename Env, execution::scheduler StageScheduler>
     auto _stage(
-        Env& env, Scheduler scheduler, _time_point_t time, bool& failed) {
+        Env& env, StageScheduler scheduler, _time_point_t time, bool& failed) {
         return _recorded(env.template run<Stage>(scheduler, time), failed);
     }
 
@@ -453,7 +439,7 @@ private:
     }
 
     template <typename Env>
-    _frame_loop _env_loop(Env& env, _scheduler_t scheduler, _main_t main) {
+    _frame_loop _env_loop(Env& env, _main_t main) {
         using enum stage;
         using traits = internal::_env_traits<Env>;
 
@@ -461,18 +447,18 @@ private:
         auto time        = _clock_t::now();
         const auto token = stop_.get_token();
         // Once the frame loop is on the scheduler, a stage starts inline.
-        const _resident_t resident{ scheduler };
+        const _resident_t resident{ scheduler_ };
 
         // Each of these stages hops onto the scheduler itself.
-        co_await _stage<prestartup>(env, scheduler, time, failed);
+        co_await _stage<prestartup>(env, scheduler_, time, failed);
         if (!failed) {
-            co_await _stage<startup>(env, scheduler, time, failed);
+            co_await _stage<startup>(env, scheduler_, time, failed);
         }
         if (!failed) {
-            co_await _stage<poststartup>(env, scheduler, time, failed);
+            co_await _stage<poststartup>(env, scheduler_, time, failed);
         }
         if (!failed) {
-            co_await _stage<first>(env, scheduler, time, failed);
+            co_await _stage<first>(env, scheduler_, time, failed);
         }
 
         while (!failed && !token.stop_requested()) {
@@ -495,7 +481,8 @@ private:
                     continue;
                 }
             }
-            if (auto error = co_await internal::_frame_hop{ scheduler, main }) {
+            if (auto error =
+                    co_await internal::_frame_hop{ scheduler_, main }) {
                 _record(std::move(error));
                 break;
             }
@@ -524,7 +511,7 @@ private:
                 }
                 if (!failed) {
                     // Hops off the main thread itself.
-                    co_await _stage<render>(env, scheduler, time, failed);
+                    co_await _stage<render>(env, scheduler_, time, failed);
                 }
                 if (began) {
                     // Paired with render_begin even if the stage failed.
@@ -547,8 +534,8 @@ private:
             if constexpr (redispatch || traits::throttled) {
                 const auto interval = _frame_interval(env);
                 const auto deadline =
-                    time + std::chrono::duration_cast<_clock_t::duration>(
-                               interval);
+                    time +
+                    std::chrono::duration_cast<_clock_t::duration>(interval);
                 if constexpr (redispatch) {
                     co_await timer_->dispatch_at(deadline, token);
                 } else if (interval.count() != 0.0) {
@@ -562,8 +549,8 @@ private:
         time              = _clock_t::now();
         bool last_failed  = false;
         bool final_failed = false;
-        co_await _stage<last>(env, scheduler, time, last_failed);
-        co_await _stage<shutdown>(env, scheduler, time, final_failed);
+        co_await _stage<last>(env, scheduler_, time, last_failed);
+        co_await _stage<shutdown>(env, scheduler_, time, final_failed);
     }
 
     // Without an events world, `is_running()` has no frame to be checked in.
@@ -589,7 +576,7 @@ private:
 
     ATOM_NO_UNIQUE_ADDR Alloc alloc_;
     Payload* payload_;
-    Sp& sp_; // NOLINT
+    ATOM_NO_UNIQUE_ADDR Scheduler scheduler_;
     execution::inplace_stop_source stop_;
     std::atomic<bool> failed_{ false };
     std::exception_ptr error_;
@@ -602,10 +589,11 @@ private:
 #else
 
 ATOM_EXPORT template <
-    scheduler_provider Sp, run_payload Payload, typename Alloc, auto... Worlds>
+    execution::scheduler Scheduler, run_payload Payload, typename Alloc,
+    auto... Worlds>
 class runtime {
     static_assert(
-        sizeof(Sp) == 0,
+        sizeof(Scheduler) == 0,
         "neutron::runtime needs execution::task and execution::inline_scheduler "
         "(stdexec, beman.execution, or a standard library with __cpp_lib_task)");
 };
@@ -615,9 +603,21 @@ class runtime {
 ATOM_EXPORT template <
     auto... Worlds, scheduler_provider Sp, run_payload Payload,
     typename Alloc = std::allocator<std::byte>>
+requires(!execution::scheduler<Sp>)
 ATOM_ATTRS(ATOM_NODISCARD)
 constexpr auto make_runtime(Sp& sp, Payload* payload, const Alloc& alloc = {}) {
-    return runtime<Sp, Payload, Alloc, Worlds...>(sp, payload, alloc);
+    using scheduler = std::remove_cvref_t<decltype(sp.get_scheduler())>;
+    return runtime<scheduler, Payload, Alloc, Worlds...>(sp, payload, alloc);
+}
+
+ATOM_EXPORT template <
+    auto... Worlds, execution::scheduler Scheduler, run_payload Payload,
+    typename Alloc = std::allocator<std::byte>>
+ATOM_ATTRS(ATOM_NODISCARD)
+constexpr auto make_runtime(
+    Scheduler scheduler, Payload* payload, const Alloc& alloc = {}) {
+    return runtime<Scheduler, Payload, Alloc, Worlds...>(
+        std::move(scheduler), payload, alloc);
 }
 
 } // namespace neutron

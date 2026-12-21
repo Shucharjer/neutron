@@ -37,17 +37,12 @@ static_assert(component<as_gpu_comp>);
 static_assert(gpu_component<as_gpu_comp>);
 
 template <>
-struct neutron::contiguous_limit<as_gpu_comp> {
-    static constexpr auto value = 0;
-};
-template <>
 struct neutron::contiguous_limit<as_comp> {
     static constexpr auto value = 1;
 };
 
 static_assert(contiguous_limit_of<tag_comp>() == 0);
 static_assert(contiguous_limit_of<tag_gpu_comp>() == 4096);
-static_assert(contiguous_limit_of<as_gpu_comp>() == 0);
 static_assert(contiguous_limit_of<as_comp>() == 1);
 static_assert(contiguous_limit_of<const as_comp&>() == 1);
 

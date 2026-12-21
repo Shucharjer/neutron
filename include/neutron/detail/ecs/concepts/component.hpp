@@ -71,6 +71,10 @@ consteval std::size_t contiguous_limit_of() noexcept {
         static_assert(
             value == 0 || std::has_single_bit(value),
             "contiguous_limit must be zero or a power of two");
+        static_assert(
+            !gpu_component<type> || value != 0,
+            "a gpu_component is tracked per block, so its contiguous_limit "
+            "must not be zero");
         return value;
     } else {
         return gpu_component<type> ? 4096 : 0;

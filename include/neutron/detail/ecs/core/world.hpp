@@ -16,7 +16,6 @@
 #include "neutron/detail/ecs/core/archetype.hpp"
 #include "neutron/detail/ecs/core/command_buffer.hpp"
 #include "neutron/detail/ecs/core/world_base.hpp"
-#include "neutron/detail/ecs/utility/byte_allocator.hpp"
 #include "neutron/detail/memory/rebind_alloc.hpp"
 #include "neutron/detail/metafn/convert.hpp"
 #include "neutron/detail/metafn/export.hpp"
@@ -32,12 +31,7 @@ ATOM_EXPORT template <
     typename Desc, unfancy_allocator Alloc = std::allocator<std::byte>>
 class basic_world;
 
-template <typename Alloc>
-constexpr bool _is_byte_allocator =
-    std::same_as<typename std::allocator_traits<Alloc>::value_type, std::byte>;
-
-template <typename Descriptor, unfancy_allocator Alloc>
-requires internal::byte_allocator<Alloc>
+template <typename Descriptor, unfancy_byte_allocator Alloc>
 class basic_world<Descriptor, Alloc> : public world_base<Alloc> {
     template <stage Stage, auto, typename>
     friend struct construct_from_world_t;

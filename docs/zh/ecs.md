@@ -413,8 +413,7 @@ struct neutron::param_spec<ScoreWriter> : neutron::param_spec_base<
 指定同一字段也会产生编译错误. `invoke_parallel<N>` 保留为待实现接口,
 当前不改变系统调用次数或调度行为, 但会参与命令缓冲区容量计算:
 需要 `command_list` 的系统在 `N > 0` 时总共预留 `N` 个缓冲区;
-`N == 0` 时使用 runtime 从 scheduler provider 的 `available_parallelism()`
-获取的数量. provider 没有该接口或返回 0 时使用 1.
+`N == 0` 时 runtime 为该系统预留 1 个缓冲区.
 没有 `invoke_parallel` 的命令系统需要 1 个缓冲区, 不使用 `command_list`
 的系统不计入需求. 同一阶段累加各系统需求, 世界在各阶段之间复用缓冲区,
 因此总容量取各阶段需求的最大值. 手动构造 `world_state` 或运行环境时,

@@ -28,7 +28,6 @@ using enum stage;
 } // namespace
 
 static_assert(scheduler_provider<thread_pool>);
-static_assert(parallelism_scheduler_provider<thread_pool>);
 
 // A system cannot stop the runtime, only the payload decides: the tests ask
 // it through this flag.
@@ -71,22 +70,8 @@ struct payload {
 };
 
 namespace {
-struct counted_provider {
-    std::size_t parallelism;
-    mutable int queries = 0;
-    auto get_scheduler() { return execution::inline_scheduler{}; }
-    std::size_t available_parallelism() const noexcept {
-        ++queries;
-        return parallelism;
-    }
-};
-
 using counted_allocator = neutron_test::command_allocator<std::byte>;
 void record_and_stop(basic_command_list<counted_allocator>) { end_run(); }
-
-struct uncounted_provider {
-    auto get_scheduler() { return execution::inline_scheduler{}; }
-};
 
 void test_runtime_resolves_command_buffers() {
     constexpr auto dynamic =
@@ -96,34 +81,20 @@ void test_runtime_resolves_command_buffers() {
         world_desc |
         add_systems<startup, { &record_and_stop, invoke_parallel<4> }>;
     using alloc = neutron_test::command_allocator<std::byte>;
-    for (std::size_t parallelism : { std::size_t{ 0 }, std::size_t{ 3 } }) {
-        counted_provider provider{ parallelism };
-        neutron_test::command_allocation_state allocations;
-        payload hooks;
-        run_done = false;
-        auto rt =
-            make_runtime<dynamic>(provider, &hooks, alloc{ &allocations });
-        require(rt.run() == 0);
-        require(provider.queries == 1);
-        require(allocations.initial == (parallelism == 0 ? 1 : parallelism));
-        require(allocations.outstanding == 0);
-    }
-    counted_provider provider{ 3 };
+    execution::inline_scheduler scheduler;
     neutron_test::command_allocation_state allocations;
     payload hooks;
     run_done = false;
-    auto rt  = make_runtime<fixed>(provider, &hooks, alloc{ &allocations });
+    auto rt  = make_runtime<fixed>(scheduler, &hooks, alloc{ &allocations });
     require(rt.run() == 0);
-    require(provider.queries == 0);
     require(allocations.initial == 4);
     require(allocations.outstanding == 0);
 
-    uncounted_provider fallback;
-    allocations.initial = 0;
-    run_done            = false;
-    auto fallback_runtime =
-        make_runtime<dynamic>(fallback, &hooks, alloc{ &allocations });
-    require(fallback_runtime.run() == 0);
+    allocations.initial  = 0;
+    run_done             = false;
+    auto dynamic_runtime = make_runtime<dynamic>(
+        execution::inline_scheduler{}, &hooks, alloc{ &allocations });
+    require(dynamic_runtime.run() == 0);
     require(allocations.initial == 1);
     require(allocations.outstanding == 0);
 }

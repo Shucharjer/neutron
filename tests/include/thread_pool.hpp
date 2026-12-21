@@ -159,11 +159,6 @@ class thread_pool {
 public:
     _scheduler get_scheduler() { return _scheduler{ this }; }
 
-    ATOM_ATTRS(ATOM_NODISCARD)
-    std::size_t available_parallelism() const noexcept {
-        return threads_.size();
-    }
-
     explicit thread_pool(std::size_t n = std::thread::hardware_concurrency()) {
         if (n == 0) [[unlikely]] {
             n = 1;
@@ -175,8 +170,9 @@ public:
                     _task_base* task = nullptr;
                     {
                         std::unique_lock slock{ mutex_ };
-                        cv_.wait(
-                            slock, [this] { return stop_ || !tasks_.empty(); });
+                        cv_.wait(slock, [this] {
+                            return stop_ || !tasks_.empty();
+                        });
 
                         if (stop_ && tasks_.empty()) {
                             return;
@@ -252,4 +248,4 @@ static_assert(sender<_sender>);
 
 } // namespace thread_pool_for_test
 
-using thread_pool = thread_pool_for_test::thread_pool;
+using thread_pool_for_test::thread_pool;
