@@ -43,8 +43,8 @@ public:
     using value_type       = Ty;
     using allocator_type   = Alloc;
     using allocator_traits = std::allocator_traits<allocator_type>;
-    using size_type        = typename allocator_traits::size_type;
-    using difference_type  = typename allocator_traits::difference_type;
+    using size_type        = allocator_traits::size_type;
+    using difference_type  = allocator_traits::difference_type;
     using reference        = value_type&;
     using const_reference  = const value_type&;
     using pointer          = value_type*;
@@ -64,8 +64,51 @@ public:
         std::is_nothrow_constructible_v<allocator_type, const Al&>)
         : alloc_(alloc) {}
 
-    constexpr anchor(const anchor&)                    = delete;
-    constexpr auto operator=(const anchor&) -> anchor& = delete;
+    constexpr anchor(const anchor& that)
+    requires std::is_copy_constructible_v<value_type>
+        : anchor(
+              that, allocator_traits::select_on_container_copy_construction(
+                        that.alloc_)) {}
+
+    constexpr anchor(const anchor& that, const allocator_type& alloc)
+    requires std::is_copy_constructible_v<value_type>
+        : anchor(alloc) {
+        if (!that.empty()) {
+            data_     = allocator_traits::allocate(alloc_, that.size_);
+            capacity_ = that.size_;
+            _copy_elements(that, alloc_);
+        }
+    }
+
+    constexpr auto operator=(const anchor& that) -> anchor&
+    requires std::is_copy_constructible_v<value_type>
+    {
+        if (this == &that) {
+            return *this;
+        }
+        constexpr bool propagate =
+            allocator_traits::propagate_on_container_copy_assignment::value;
+        if (that.size_ <= capacity_ && (!propagate || alloc_ == that.alloc_)) {
+            if constexpr (propagate) {
+                allocator_type next_alloc{ that.alloc_ };
+                if (_assign_in_place(that, next_alloc)) {
+                    alloc_ = that.alloc_;
+                    return *this;
+                }
+            } else if (_assign_in_place(that, alloc_)) {
+                return *this;
+            }
+        }
+        anchor copy(that, propagate ? that.alloc_ : alloc_);
+        _release_storage();
+        if constexpr (propagate) {
+            alloc_ = that.alloc_;
+        }
+        data_     = std::exchange(copy.data_, nullptr);
+        size_     = std::exchange(copy.size_, 0);
+        capacity_ = std::exchange(copy.capacity_, 0);
+        return *this;
+    }
 
     constexpr anchor(anchor&& that) noexcept(
         std::is_nothrow_move_constructible_v<allocator_type>)
@@ -97,9 +140,7 @@ public:
      * buffer.
      */
     ATOM_ATTRS(ATOM_NODISCARD)
-    constexpr auto data() noexcept -> pointer const& {
-        return data_;
-    }
+    constexpr auto data() noexcept -> pointer const& { return data_; }
 
     /**
      * @brief Returns a reference to the internal data pointer (const version).
@@ -131,14 +172,10 @@ public:
     }
 
     ATOM_ATTRS(ATOM_NODISCARD)
-    constexpr auto size() const noexcept -> size_type {
-        return size_;
-    }
+    constexpr auto size() const noexcept -> size_type { return size_; }
 
     ATOM_ATTRS(ATOM_NODISCARD)
-    constexpr auto capacity() const noexcept -> size_type {
-        return capacity_;
-    }
+    constexpr auto capacity() const noexcept -> size_type { return capacity_; }
 
     ATOM_ATTRS(ATOM_NODISCARD) constexpr auto empty() const noexcept -> bool {
         return size_ == 0;
@@ -215,6 +252,41 @@ public:
     }
 
 private:
+    constexpr bool _assign_in_place(const anchor& that, allocator_type& alloc) {
+        const auto common = (std::min)(size_, that.size_);
+        if constexpr (std::is_nothrow_copy_assignable_v<value_type>) {
+            if (that.size_ < size_) {
+                _destroy_n(data_ + common, size_ - common);
+            } else if (that.size_ > size_) {
+                uninitialized_copy_n_using_allocator(
+                    alloc, that.data() + size_, that.size_ - size_,
+                    data_ + size_);
+            }
+            std::copy_n(that.data(), common, data_);
+            size_ = that.size_;
+        } else {
+            constexpr bool nothrow =
+                (std::is_same_v<Alloc, std::allocator<Ty>> &&
+                 std::is_nothrow_copy_constructible_v<Ty>) ||
+                noexcept(uninitialized_copy_n_using_allocator(
+                    alloc, that.data(), that.size_, data_));
+            if (!nothrow && common != 0) {
+                return false;
+            }
+            clear();
+            _copy_elements(that, alloc);
+        }
+        return true;
+    }
+
+    constexpr void _copy_elements(const anchor& that, allocator_type& alloc) {
+        if (!that.empty()) {
+            uninitialized_copy_n_using_allocator(
+                alloc, that.data(), that.size_, data_);
+            size_ = that.size_;
+        }
+    }
+
     constexpr auto _set_data(pointer ptr) noexcept -> void { data_ = ptr; }
 
     constexpr auto _reset_storage() noexcept -> void {
@@ -235,7 +307,9 @@ private:
     }
 
     constexpr auto _destroy_n(pointer ptr, size_type count) noexcept -> void {
-        if constexpr (!std::is_trivially_destructible_v<value_type>) {
+        if constexpr (
+            !std::is_trivially_destructible_v<value_type> ||
+            requires { alloc_.destroy(ptr); }) {
             for (size_type index = count; index > 0; --index) {
                 allocator_traits::destroy(alloc_, ptr + (index - 1));
             }

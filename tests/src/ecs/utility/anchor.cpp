@@ -3,6 +3,8 @@
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
     #include <memory>
+    #include <memory_resource>
+    #include <new>
     #include <ranges>
     #include <span>
     #include <type_traits>
@@ -87,6 +89,89 @@ void test_span_writes_through_to_storage() {
     require(sum == 3 + 9);
 }
 
+void test_copies_own_their_elements() {
+    int_anchor values;
+    values.emplace_back(3);
+    values.emplace_back(4);
+    auto copy   = values;
+    copy.back() = 2;
+    require(values.back() == 4);
+
+    int_anchor target;
+    auto* const& live = target.data();
+    require(&(target = copy) == &target);
+    require(live != copy.data());
+    require(*live == 3);
+    const auto* storage = live;
+    copy.pop_back();
+    require(target.size() == 2 && target.back() == 2);
+    const auto& alias = target;
+    target            = alias;
+    require(target.back() == 2);
+    target = copy;
+    require(target.data() == storage);
+    require(target.size() == 1 && target.back() == 3);
+    copy.clear();
+    target = copy;
+    require(target.empty());
+}
+
+struct allocated_value {
+    using allocator_type = std::pmr::polymorphic_allocator<>;
+    int value;
+
+    allocated_value(int number, allocator_type) : value(number) {}
+    allocated_value(const allocated_value&) noexcept = default;
+    allocated_value(const allocated_value& other, allocator_type)
+        : value(other.value) {
+        if (value == 2) {
+            throw std::bad_alloc{};
+        }
+    }
+};
+
+void test_allocator_copy_failure_preserves_storage() {
+    using values = anchor<
+        allocated_value, std::pmr::polymorphic_allocator<allocated_value>>;
+    values source;
+    source.reserve(2);
+    source.emplace_back(1);
+    source.emplace_back(2);
+    values target;
+    target.reserve(2);
+    target.emplace_back(4);
+    const auto* storage = target.data();
+    bool thrown         = false;
+    ATOM_TRY { target = source; }
+    ATOM_CATCH(const std::bad_alloc&) { thrown = true; }
+    require(thrown);
+    require(target.data() == storage);
+    require(target.size() == 1 && target.back().value == 4);
+    require(source.size() == 2 && source.back().value == 2);
+
+    source.back().value = 3;
+    target              = source;
+    require(target.data() == storage);
+    require(target.size() == 2 && target.back().value == 3);
+    source.pop_back();
+    target = source;
+    require(target.data() == storage);
+    require(target.capacity() == 2);
+    require(target.size() == 1 && target.back().value == 1);
+    source.clear();
+    target = source;
+    require(target.empty() && target.capacity() == 2);
+    require(target.data() == storage);
+
+    source.reserve(3);
+    source.emplace_back(1);
+    source.emplace_back(3);
+    source.emplace_back(4);
+    target = source;
+    require(target.capacity() >= source.size());
+    require(target.size() == 3 && target.back().value == 4);
+}
+
 void test_moved_to_anchor_owns_the_elements() {
     int_anchor values;
     values.emplace_back(3);
@@ -128,6 +213,8 @@ extern "C++" int main() {
     test_reserve_preserves_elements();
     test_data_reference_follows_reallocation();
     test_span_writes_through_to_storage();
+    test_copies_own_their_elements();
+    test_allocator_copy_failure_preserves_storage();
     test_moved_to_anchor_owns_the_elements();
     test_push_back_grows_geometrically();
     return neutron_test::result();
