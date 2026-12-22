@@ -56,7 +56,8 @@ class unique_storage :
             deallocate(get_allocator(), ptr_);
             ptr_ = nullptr;
         });
-        construct(get_allocator(), ptr_, std::forward<Args>(args)...);
+        uninitialized_construct_using_allocator(
+            get_allocator(), ptr_, std::forward<Args>(args)...);
         guard.dismiss();
     }
 
@@ -134,11 +135,12 @@ public:
             pointer old_ptr   = std::exchange(ptr_, nullptr);
             alloc_t old_alloc = get_allocator();
 
-            auto guard =
-                make_exception_guard([&]() noexcept { ptr_ = old_ptr; });
+            auto guard = make_exception_guard([&]() noexcept {
+                ptr_ = old_ptr;
+            });
 
-            if constexpr (traits_t::propagate_on_container_move_assignment::
-                              value) {
+            if constexpr (
+                traits_t::propagate_on_container_move_assignment::value) {
                 get_allocator() = std::move(that.get_allocator());
                 guard.dismiss();
                 std::swap(ptr_, that.ptr_);
@@ -267,7 +269,8 @@ public:
         return static_cast<void*>(ptr_);
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr const void* const_raw() const noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr const void* const_raw() const noexcept {
         return static_cast<const void*>(ptr_);
     }
 
@@ -275,7 +278,8 @@ public:
         return *ptr_;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr decltype(auto) operator*() const noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr decltype(auto) operator*() const noexcept {
         return *ptr_;
     }
 
@@ -312,7 +316,8 @@ public:
         return *static_cast<alloc_t*>(this);
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr const auto& get_allocator() const noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr const auto& get_allocator() const noexcept {
         return *static_cast<const alloc_t*>(this);
     }
 

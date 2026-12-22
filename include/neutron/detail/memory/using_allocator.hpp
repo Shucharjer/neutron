@@ -3,157 +3,148 @@
 #ifndef ATOM_BUILDING_MODULE
     #include <cstddef>
     #include <memory>
+    #include <new>
     #include <type_traits>
     #include <utility>
 #endif
 #include "neutron/detail/concepts/allocator.hpp"
-#include "neutron/detail/concepts/nothrow_conditional_movable.hpp"
+#include "neutron/detail/utility/completion_guard.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
 
 ATOM_EXPORT template <
     std_simple_allocator Alloc,
-    typename SizeT = typename std::allocator_traits<Alloc>::size_type>
-ATOM_CONSTEXPR_SINCE_CXX20 auto allocate(Alloc& alloc, SizeT n = 1) {
+    typename SizeT = std::allocator_traits<Alloc>::size_type>
+ATOM_CONSTEXPR_SINCE_CXX20 auto allocate(Alloc& alloc, SizeT n = 1) noexcept(
+    noexcept(std::allocator_traits<Alloc>::allocate(alloc, n))) {
     return std::allocator_traits<Alloc>::allocate(alloc, n);
 }
 
 ATOM_EXPORT template <
     std_simple_allocator Alloc, typename... Args,
-    typename Ty      = typename std::allocator_traits<Alloc>::value_type,
-    typename Pointer = typename std::allocator_traits<Alloc>::pointer>
-ATOM_CONSTEXPR_SINCE_CXX20 void construct(
+    typename Ty      = std::allocator_traits<Alloc>::value_type,
+    typename Pointer = std::allocator_traits<Alloc>::pointer>
+ATOM_CONSTEXPR_SINCE_CXX20 void uninitialized_construct_using_allocator(
     Alloc& alloc, Pointer ptr,
-    Args&&... args) noexcept(std::is_nothrow_constructible_v<Ty, Args...>) {
+    Args&&... args) noexcept(noexcept(std::
+                                          uninitialized_construct_using_allocator(
+                                              std::to_address(ptr), alloc,
+                                              std::forward<Args>(args)...))) {
     std::uninitialized_construct_using_allocator(
         std::to_address(ptr), alloc, std::forward<Args>(args)...);
 }
 
 ATOM_EXPORT template <
     std_simple_allocator Alloc,
-    typename Ty      = typename std::allocator_traits<Alloc>::value_type,
-    typename Pointer = typename std::allocator_traits<Alloc>::pointer>
-ATOM_CONSTEXPR_SINCE_CXX20 void destroy(Alloc& alloc, Pointer ptr) noexcept(
-    std::is_nothrow_destructible_v<Ty>) {
-    return std::allocator_traits<Alloc>::destroy(alloc, ptr);
+    typename Ty      = std::allocator_traits<Alloc>::value_type,
+    typename Pointer = std::allocator_traits<Alloc>::pointer>
+ATOM_CONSTEXPR_SINCE_CXX20 void
+    destroy(Alloc& alloc, Pointer ptr) noexcept(noexcept(
+        std::allocator_traits<Alloc>::destroy(alloc, std::to_address(ptr)))) {
+    std::allocator_traits<Alloc>::destroy(alloc, std::to_address(ptr));
 }
 
 ATOM_EXPORT template <
     std_simple_allocator Alloc,
-    typename Pointer = typename std::allocator_traits<Alloc>::pointer>
+    typename Pointer = std::allocator_traits<Alloc>::pointer>
 ATOM_CONSTEXPR_SINCE_CXX20 void
     deallocate(Alloc& alloc, Pointer ptr, std::size_t n = 1) noexcept {
     return std::allocator_traits<Alloc>::deallocate(alloc, ptr, n);
 }
 
-namespace _default_construct_using_allocator {
+namespace _using_allocator {
 
-template <typename Alloc, typename Ty, bool>
-struct _construct {
-    using pointer   = std::allocator_traits<Alloc>::pointer;
-    using size_type = std::allocator_traits<Alloc>::size_type;
-
-    static ATOM_CONSTEXPR_SINCE_CXX20 auto construct_n(
-        [[maybe_unused]] Alloc& alloc, pointer ptr,
-        size_type n) noexcept(std::is_nothrow_default_constructible_v<Ty>) {
-        size_type curr = 0;
-        if constexpr (std::is_nothrow_default_constructible_v<Ty>) {
-            for (; curr < n; ++curr) {
-                ::new (std::to_address(ptr + curr)) Ty;
-            }
-        } else {
-            ATOM_TRY {
-                for (; curr < n; ++curr) {
-                    ::new (std::to_address(ptr + curr)) Ty;
-                }
-            }
-            ATOM_CATCH(...) {
-                for (size_type i = curr; i-- > 0;) {
-                    std::destroy_at(std::to_address(ptr + i));
-                }
-            }
-        }
-        return ptr + n;
-    }
-};
-
-template <typename Alloc, typename Ty>
-struct _construct<Alloc, Ty, true> {
-    using pointer   = std::allocator_traits<Alloc>::pointer;
-    using size_type = std::allocator_traits<Alloc>::size_type;
-
-    static ATOM_CONSTEXPR_SINCE_CXX20 auto
-        construct_n([[maybe_unused]] Alloc& alloc, pointer ptr, size_type n) {
-        size_type curr = 0;
-        ATOM_TRY {
-            for (; curr != n; ++curr) {
-                std::allocator_traits<Alloc>::construct(
-                    alloc, std::to_address(ptr + curr));
-            }
-        }
-        ATOM_CATCH(...) {
-            for (size_type i = curr; i-- > 0;) {
-                std::allocator_traits<Alloc>::destroy(
-                    alloc, std::to_address(ptr + i));
-            }
-            ATOM_RETHROW;
-        }
-        return ptr + n;
-    }
-};
-
-} // namespace _default_construct_using_allocator
-
-ATOM_EXPORT template <
-    std_simple_allocator Alloc,
-    typename Ty      = std::allocator_traits<Alloc>::value_type,
-    typename Pointer = std::allocator_traits<Alloc>::pointer,
-    typename SizeT   = std::allocator_traits<Alloc>::size_type>
-ATOM_CONSTEXPR_SINCE_CXX20 Pointer
-    uninitialized_default_construct_n_using_allocator(
-        Alloc& alloc, Pointer ptr, SizeT n) {
-    constexpr bool uses_allocator = std::uses_allocator_v<Ty, Alloc>;
-    return _default_construct_using_allocator::_construct<
-        Alloc, Ty, uses_allocator>::construct_n(alloc, ptr, n);
-}
-
-ATOM_EXPORT template <
-    std_simple_allocator Alloc,
-    typename Ty      = std::allocator_traits<Alloc>::value_type,
-    typename Pointer = std::allocator_traits<Alloc>::pointer,
-    typename SizeT   = std::allocator_traits<Alloc>::size_type>
-ATOM_CONSTEXPR_SINCE_CXX20 Pointer
-    uninitialized_value_construct_n_using_allocator(
-        Alloc& alloc, Pointer ptr, SizeT n) {
-    // depends on the internal behaviour of
-    // std::allocator_traits<Alloc>::construct
-    return _default_construct_using_allocator::_construct<
-        Alloc, Ty, true>::construct_n(alloc, ptr, n);
-}
-
-ATOM_EXPORT template <
-    std_simple_allocator Alloc,
-    typename Ty      = std::allocator_traits<Alloc>::value_type,
-    typename Pointer = std::allocator_traits<Alloc>::pointer,
-    typename SizeT   = std::allocator_traits<Alloc>::size_type>
-ATOM_CONSTEXPR_SINCE_CXX20 Pointer uninitialized_fill_n_using_allocator(
-    Alloc& alloc, Pointer ptr, SizeT n, const Ty& value) {
-    SizeT curr = 0;
-    ATOM_TRY {
-        for (; curr != n; ++curr) {
-            std::allocator_traits<Alloc>::construct(
-                alloc, std::to_address(ptr + curr), value);
-        }
-    }
-    ATOM_CATCH(...) {
-        for (SizeT i = curr; i-- > 0;) {
+template <bool Nothrow, typename Alloc, typename Pointer, typename SizeT>
+constexpr auto _rollback(Alloc& alloc, Pointer ptr, SizeT& count) noexcept {
+    return make_exception_guard<Nothrow>([&alloc, ptr, &count]() noexcept {
+        while (count != 0) {
             std::allocator_traits<Alloc>::destroy(
-                alloc, std::to_address(ptr + i));
+                alloc, std::to_address(ptr + --count));
         }
-        ATOM_RETHROW;
+    });
+}
+
+} // namespace _using_allocator
+
+ATOM_EXPORT template <
+    std_simple_allocator Alloc,
+    typename Ty      = std::allocator_traits<Alloc>::value_type,
+    typename Pointer = std::allocator_traits<Alloc>::pointer,
+    typename SizeT   = std::allocator_traits<Alloc>::size_type>
+ATOM_CONSTEXPR_SINCE_CXX20 Pointer
+    uninitialized_value_construct_n_using_allocator(Alloc& alloc, Pointer ptr, SizeT count) noexcept(
+        std::is_pointer_v<Pointer> &&
+        noexcept(std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(ptr)))) {
+    constexpr bool nothrow =
+        noexcept(neutron::uninitialized_value_construct_n_using_allocator(
+            alloc, ptr, count));
+    SizeT done = 0;
+    auto guard = _using_allocator::_rollback<nothrow>(alloc, ptr, done);
+    for (; done != count; ++done) {
+        std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(ptr + done));
     }
-    return ptr + n;
+    guard.dismiss();
+    return ptr + count;
+}
+
+ATOM_EXPORT template <
+    std_simple_allocator Alloc,
+    typename Ty      = std::allocator_traits<Alloc>::value_type,
+    typename Pointer = std::allocator_traits<Alloc>::pointer,
+    typename SizeT   = std::allocator_traits<Alloc>::size_type>
+ATOM_CONSTEXPR_SINCE_CXX20 Pointer
+    uninitialized_default_construct_n_using_allocator(Alloc& alloc, Pointer ptr, SizeT count) noexcept(
+        std::is_pointer_v<Pointer> &&
+        (std::uses_allocator_v<Ty, Alloc>
+             ? noexcept(
+                   neutron::uninitialized_value_construct_n_using_allocator(
+                       alloc, ptr, count))
+             : std::is_nothrow_default_constructible_v<Ty>)) {
+    if constexpr (std::uses_allocator_v<Ty, Alloc>) {
+        return neutron::uninitialized_value_construct_n_using_allocator(
+            alloc, ptr, count);
+    } else {
+        constexpr bool nothrow =
+            noexcept(neutron::uninitialized_default_construct_n_using_allocator(
+                alloc, ptr, count));
+        SizeT done = 0;
+        auto guard = make_exception_guard<nothrow>([&]() noexcept {
+            while (done != 0) {
+                std::destroy_at(std::to_address(ptr + --done));
+            }
+        });
+        for (; done != count; ++done) {
+            ::new (std::to_address(ptr + done)) Ty;
+        }
+        guard.dismiss();
+        return ptr + count;
+    }
+}
+
+ATOM_EXPORT template <
+    std_simple_allocator Alloc,
+    typename Ty      = std::allocator_traits<Alloc>::value_type,
+    typename Pointer = std::allocator_traits<Alloc>::pointer,
+    typename SizeT   = std::allocator_traits<Alloc>::size_type>
+ATOM_CONSTEXPR_SINCE_CXX20 Pointer
+    uninitialized_fill_n_using_allocator(Alloc& alloc, Pointer ptr, SizeT count, const Ty& value) noexcept(
+        std::is_pointer_v<Pointer> &&
+        noexcept(std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(ptr), value))) {
+    constexpr bool nothrow =
+        noexcept(neutron::uninitialized_fill_n_using_allocator(
+            alloc, ptr, count, value));
+    SizeT done = 0;
+    auto guard = _using_allocator::_rollback<nothrow>(alloc, ptr, done);
+    for (; done != count; ++done) {
+        std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(ptr + done), value);
+    }
+    guard.dismiss();
+    return ptr + count;
 }
 
 ATOM_EXPORT template <
@@ -161,65 +152,43 @@ ATOM_EXPORT template <
     typename Ty      = std::allocator_traits<Alloc>::value_type,
     typename Pointer = std::allocator_traits<Alloc>::pointer,
     typename SizeT   = std::allocator_traits<Alloc>::size_type>
-ATOM_CONSTEXPR_SINCE_CXX20 Pointer uninitialized_copy_using_allocator(
-    Alloc& alloc, InputIter ifirst, InputIter ilast, Pointer ofirst) {
-    using traits_t = std::allocator_traits<Alloc>;
-    Pointer it     = ofirst;
-    ATOM_TRY {
-        for (; ifirst != ilast; ++ifirst, ++it) {
-            traits_t::construct(alloc, std::to_address(it), *ifirst);
-        }
+ATOM_CONSTEXPR_SINCE_CXX20 Pointer
+    uninitialized_copy_using_allocator(Alloc& alloc, InputIter first, InputIter last, Pointer dst) noexcept(
+        std::is_pointer_v<InputIter> && std::is_pointer_v<Pointer> &&
+        noexcept(std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(dst), *first))) {
+    constexpr bool nothrow = noexcept(
+        neutron::uninitialized_copy_using_allocator(alloc, first, last, dst));
+    SizeT done = 0;
+    auto guard = _using_allocator::_rollback<nothrow>(alloc, dst, done);
+    for (; first != last; ++done, ++first) {
+        std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(dst + done), *first);
     }
-    ATOM_CATCH(...) {
-        for (; ofirst != it; ++ofirst) {
-            traits_t::destroy(alloc, std::to_address(ofirst));
-        }
-#if defined(__clang__)
-#elif defined(__GNUC__)
-    #pragma GCC diagnostic push
-    #pragma GCC diagnostic ignored "-Wterminate"
-#endif
-        ATOM_RETHROW;
-#if defined(__clang__)
-#elif defined(__GNUC__)
-    #pragma GCC diagnostic pop
-#endif
-    }
-    return it;
+    guard.dismiss();
+    return dst + done;
 }
-
 ATOM_EXPORT template <
     std_simple_allocator Alloc,
     typename Ty        = std::allocator_traits<Alloc>::value_type,
     typename Pointer   = std::allocator_traits<Alloc>::pointer,
     typename InputIter = Pointer,
     typename SizeT     = std::allocator_traits<Alloc>::size_type>
-ATOM_CONSTEXPR_SINCE_CXX20 Pointer uninitialized_copy_n_using_allocator(
-    Alloc& alloc, InputIter src, SizeT n,
-    Pointer dst) noexcept(std::
-                              is_nothrow_constructible_v<
-                                  Ty, decltype(*std::declval<InputIter>())>) {
+ATOM_CONSTEXPR_SINCE_CXX20 Pointer
+    uninitialized_copy_n_using_allocator(Alloc& alloc, InputIter src, SizeT n, Pointer dst) noexcept(
+        std::is_pointer_v<InputIter> && std::is_pointer_v<Pointer> &&
+        noexcept(std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(dst), *src))) {
     using traits_t = std::allocator_traits<Alloc>;
-    SizeT curr     = 0;
-    InputIter it   = src;
-    if constexpr (std::is_nothrow_constructible_v<
-                      Ty, decltype(*std::declval<InputIter>())>) {
-        for (; curr != n; ++curr, ++it) {
-            traits_t::construct(alloc, std::to_address(dst + curr), *it);
-        }
-    } else {
-        ATOM_TRY {
-            for (; curr != n; ++curr, ++it) {
-                traits_t::construct(alloc, std::to_address(dst + curr), *it);
-            }
-        }
-        ATOM_CATCH(...) {
-            for (SizeT i = curr; i-- > 0;) {
-                traits_t::destroy(alloc, std::to_address(dst + i));
-            }
-            ATOM_RETHROW;
-        }
+    constexpr bool nothrow =
+        noexcept(neutron::uninitialized_copy_n_using_allocator(
+            alloc, std::move(src), n, dst));
+    SizeT curr = 0;
+    auto guard = _using_allocator::_rollback<nothrow>(alloc, dst, curr);
+    for (; curr != n; ++curr, ++src) {
+        traits_t::construct(alloc, std::to_address(dst + curr), *src);
     }
+    guard.dismiss();
     return dst + n;
 }
 
@@ -229,36 +198,22 @@ ATOM_EXPORT template <
     typename Pointer   = std::allocator_traits<Alloc>::pointer,
     typename InputIter = Pointer,
     typename SizeT     = std::allocator_traits<Alloc>::size_type>
-ATOM_CONSTEXPR_SINCE_CXX20 Pointer uninitialized_move_n_using_allocator(
-    Alloc& alloc, InputIter src, SizeT n,
-    Pointer dst) noexcept(std::
-                              is_nothrow_constructible_v<
-                                  Ty, decltype(std::move(
-                                          *std::declval<InputIter>()))>) {
+ATOM_CONSTEXPR_SINCE_CXX20 Pointer
+    uninitialized_move_n_using_allocator(Alloc& alloc, InputIter src, SizeT n, Pointer dst) noexcept(
+        std::is_pointer_v<InputIter> && std::is_pointer_v<Pointer> &&
+        noexcept(std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(dst), std::move(*src)))) {
     using traits_t = std::allocator_traits<Alloc>;
-    SizeT curr     = 0;
-    InputIter it   = src;
-    if constexpr (std::is_nothrow_constructible_v<
-                      Ty, decltype(std::move(*std::declval<InputIter>()))>) {
-        for (; curr != n; ++curr) {
-            traits_t::construct(
-                alloc, std::to_address(dst + curr), std::move(*(src + curr)));
-        }
-    } else {
-        ATOM_TRY {
-            for (; curr != n; ++curr) {
-                traits_t::construct(
-                    alloc, std::to_address(dst + curr),
-                    std::move(*(src + curr)));
-            }
-        }
-        ATOM_CATCH(...) {
-            for (SizeT i = curr; i-- > 0;) {
-                traits_t::destroy(alloc, std::to_address(dst + i));
-            }
-            ATOM_RETHROW;
-        }
+    constexpr bool nothrow =
+        noexcept(neutron::uninitialized_move_n_using_allocator(
+            alloc, std::move(src), n, dst));
+    SizeT curr = 0;
+    auto guard = _using_allocator::_rollback<nothrow>(alloc, dst, curr);
+    for (; curr != n; ++curr, ++src) {
+        traits_t::construct(
+            alloc, std::to_address(dst + curr), std::move(*src));
     }
+    guard.dismiss();
     return dst + n;
 }
 
@@ -268,13 +223,18 @@ ATOM_EXPORT template <
     typename Pointer = std::allocator_traits<Alloc>::pointer,
     typename SizeT   = std::allocator_traits<Alloc>::size_type>
 ATOM_CONSTEXPR_SINCE_CXX20 Pointer
-    uninitialized_move_if_noexcept_n_using_allocator(
-        Alloc& alloc, Pointer src, SizeT n,
-        Pointer dst) noexcept(nothrow_conditional_move_constrctible<Ty>) {
-    if constexpr (std::is_nothrow_move_constructible_v<Ty>) {
+    uninitialized_move_if_noexcept_n_using_allocator(Alloc& alloc, Pointer src, SizeT n, Pointer dst) noexcept(
+        std::is_pointer_v<Pointer> &&
+        noexcept(std::allocator_traits<Alloc>::construct(
+            alloc, std::to_address(dst), std::move_if_noexcept(*src)))) {
+    if constexpr (
+        std::is_nothrow_move_constructible_v<Ty> ||
+        !std::is_copy_constructible_v<Ty>) {
         return uninitialized_move_n_using_allocator(alloc, src, n, dst);
+    } else {
+        return uninitialized_copy_n_using_allocator(
+            alloc, static_cast<const Ty*>(std::to_address(src)), n, dst);
     }
-    return uninitialized_copy_n_using_allocator(alloc, src, n, dst);
 }
 
 } // namespace neutron
