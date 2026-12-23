@@ -13,6 +13,8 @@
 
 namespace neutron {
 
+#pragma push_macro("interface")
+#undef interface
 ATOM_EXPORT struct memstorage {
     template <typename Base>
     struct interface : Base {
@@ -27,6 +29,7 @@ ATOM_EXPORT struct memstorage {
     template <typename Impl>
     using impl = value_list<&Impl::pointer, &Impl::const_pointer>;
 };
+#pragma pop_macro("interface")
 
 /**
  * @class unique_storage

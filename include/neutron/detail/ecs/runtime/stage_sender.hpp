@@ -60,8 +60,8 @@ class _stage_operation;
 
 template <typename Error>
 std::exception_ptr _as_exception_ptr(Error&& error) noexcept {
-    if constexpr (std::same_as<
-                      std::remove_cvref_t<Error>, std::exception_ptr>) {
+    if constexpr (
+        std::same_as<std::remove_cvref_t<Error>, std::exception_ptr>) {
         return std::forward<Error>(error);
     } else {
         return std::make_exception_ptr(std::forward<Error>(error));
@@ -252,8 +252,6 @@ class _stage_operation {
         decltype(execution::schedule(std::declval<Scheduler&>()));
     using _start_op_t = decltype(execution::connect(
         std::declval<_schedule_t>(), std::declval<_start_receiver>()));
-    using _node_op_t  = decltype(execution::connect(
-        std::declval<_schedule_t>(), std::declval<_node_receiver>()));
 
     struct _no_start_op {};
     using _start_storage_t =
@@ -383,7 +381,7 @@ private:
         ATOM_TRY {
             ::new (
                 static_cast<void*>(std::addressof(parallel_.slots[slot].value)))
-                _node_op_t(
+                _parallel_state::_node_op_t(
                     execution::connect(
                         execution::schedule(scheduler_),
                         _node_receiver{ this, node, skip }));
@@ -526,6 +524,9 @@ private:
     ATOM_NO_UNIQUE_ADDR Receiver receiver_;
     struct _serial_state {};
     struct _parallel_state {
+        using _node_op_t = decltype(execution::connect(
+            std::declval<_schedule_t>(), std::declval<_node_receiver>()));
+
         std::array<std::atomic<std::uint32_t>, count> pending;
         std::atomic<std::size_t> remaining;
         std::atomic<bool> failed{ false };

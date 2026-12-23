@@ -1052,8 +1052,8 @@ private:
         Rng&& range, [[maybe_unused]] const type_list<Components...> tl,
         BindEntity&& bind_entity, UnbindEntity&& unbind_entity) {
         if constexpr (std::ranges::sized_range<Rng>) {
-            auto append     = std::ranges::size(range);
-            auto final_size = size_ + append;
+            const size_type append = std::ranges::size(range);
+            const auto final_size  = size_ + append;
             entity2index_.reserve(final_size);
             index2entity_.reserve(final_size);
             if (final_size > capacity_) {
@@ -1150,8 +1150,8 @@ private:
             hash_list_t<type_list<std::remove_cvref_t<Components>...>>;
 
         if constexpr (std::ranges::sized_range<Rng>) {
-            const auto append     = std::ranges::size(range);
-            const auto final_size = size_ + append;
+            const size_type append = std::ranges::size(range);
+            const auto final_size  = size_ + append;
             entity2index_.reserve(final_size);
             index2entity_.reserve(final_size);
             if (final_size > capacity_) {

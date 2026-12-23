@@ -82,14 +82,10 @@ private:
     }
 
 public:
-    static constexpr bool events    = _any([](auto desc) {
-        return get_enabled_events(desc);
-    });
-    static constexpr bool render    = _any([](auto desc) {
-        return get_enabled_render(desc);
-    });
-    static constexpr bool throttled = !_any([](auto desc) {
-        return get_forward_tick_rate(desc) == 0.0;
+    static constexpr bool events    = _any(get_enabled_events);
+    static constexpr bool render    = _any(get_enabled_render);
+    static constexpr bool throttled = !_any([]<typename Desc>(Desc) {
+        return get_forward_tick_rate(Desc{}) == 0.0;
     });
 
     static constexpr bool redispatch(std::size_t environments) noexcept {
