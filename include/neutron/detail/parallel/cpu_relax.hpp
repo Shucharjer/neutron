@@ -15,7 +15,7 @@ namespace neutron {
 
 ATOM_EXPORT inline void cpu_relax() { _mm_pause(); }
 
-#elifdef __aarch64__
+#elif defined(__aarch64__)
 
 inline void cpu_relax() { __asm__ volatile("yield"); }
 
