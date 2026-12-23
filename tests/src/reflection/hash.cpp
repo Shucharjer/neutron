@@ -1,8 +1,11 @@
 // With modules, an implementation unit of neutron that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
+    #include <array>
     #include <concepts>
+    #include <string_view>
     #include <tuple>
+    #include <utility>
     #include <neutron/concepts.hpp>
     #include <neutron/metafn.hpp>
     #include <neutron/reflection.hpp>
@@ -43,13 +46,47 @@ extern "C++" int test_reflection_hash() {
             "types sorted by hash should have same result");
     }
 
-    // hash_sequence_t gives the source index of each sorted element.
+    // hash_sequence_t gives each input type's position in the sorted list.
     {
         using list_t = hash_list_t<type_list<char, int>>;
         static_assert(same<list_t, type_list<int, char>>);
         static_assert(same<
                       hash_sequence_t<type_list<char, int>>,
                       std::index_sequence<1, 0>>);
+    }
+
+    {
+        using empty = type_list<>;
+        static_assert(same<hash_list_t<empty>, empty>);
+        static_assert(same<hash_sequence_t<empty>, std::index_sequence<>>);
+        static_assert(make_hash_array<empty>().empty());
+        static_assert(
+            same<hash_sequence_t<type_list<int>>, std::index_sequence<0>>);
+    }
+
+    {
+        constexpr auto rank = [](std::string_view name) -> hash_t {
+            if (name == "int") {
+                return 3;
+            }
+            return name == "char" ? 1 : 2;
+        };
+        using input = std::tuple<int, char, double>;
+        static_assert(
+            same<hash_list_t<input, rank>, std::tuple<char, double, int>>);
+        static_assert(
+            same<hash_sequence_t<input, rank>, std::index_sequence<2, 0, 1>>);
+        constexpr std::array<hash_t, 3> descending{ 3, 2, 1 };
+        static_assert(
+            make_hash_array<input, rank, hash_greater>() == descending);
+        static_assert(
+            make_array_hash<input, rank, hash_greater>() ==
+            hash_combine(descending));
+        constexpr auto collision = [](std::string_view) -> hash_t {
+            return 0;
+        };
+        static_assert(
+            same<hash_list_t<input, collision>, std::tuple<int, double, char>>);
     }
 
     return neutron_test::result();

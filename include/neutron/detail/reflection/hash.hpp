@@ -3,9 +3,11 @@
 #ifndef ATOM_BUILDING_MODULE
     #include <array>
     #include <concepts>
+    #include <cstddef>
     #include <ranges>
+    #include <type_traits>
+    #include <utility>
 #endif
-#include "neutron/detail/utility/macros.hpp"
 #include "neutron/detail/metafn/convert.hpp"
 #include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/metafn/make.hpp"
@@ -14,6 +16,7 @@
 #include "neutron/detail/reflection/hash_t.hpp"
 #include "neutron/detail/reflection/refl.hpp"
 #include "neutron/detail/utility/immediately.hpp"
+#include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
 
@@ -42,6 +45,62 @@ struct hash_greater {
     constexpr static bool value = LHashPair::value > RHashPair::value;
 };
 
+namespace _hash {
+
+template <std::size_t Count>
+struct permutation {
+    std::array<std::size_t, Count> order{};
+    std::array<std::size_t, Count> inverse{};
+    bool collision = false;
+
+    consteval explicit permutation(std::array<hash_t, Count> hashes) {
+        for (std::size_t index = 0; index < Count; ++index) {
+            auto pos = index;
+            while (pos && hashes[index] < hashes[order[pos - 1]]) {
+                order[pos] = order[pos - 1];
+                --pos;
+            }
+            if (pos && hashes[index] == hashes[order[pos - 1]]) {
+                collision = true;
+                return;
+            }
+            order[pos] = index;
+        }
+        for (std::size_t pos = 0; pos < Count; ++pos) {
+            inverse[order[pos]] = pos;
+        }
+    }
+};
+
+template <template <typename, typename> typename Compare, typename List>
+struct sort {
+    using type = type_list_sort_t<Compare, List>;
+};
+
+template <hash_t... Hashes>
+inline constexpr permutation<sizeof...(Hashes)> indices{ { Hashes... } };
+
+template <template <typename...> typename List, typename... Pairs>
+requires(sizeof...(Pairs) > 2) &&
+        (std::same_as<decltype(Pairs::value), const hash_t> && ...) &&
+        (!indices<Pairs::value...>.collision)
+struct sort<hash_less, List<Pairs...>> {
+    static constexpr auto& mapping = indices<Pairs::value...>;
+
+    template <std::size_t... Is>
+    static auto reorder(std::index_sequence<Is...>)
+#if ATOM_HAS_CXX26 && defined(__cpp_pack_indexing)
+        -> List<Pairs...[mapping.order[Is]]...>;
+#elif __has_builtin(__type_pack_element)
+        -> List<__type_pack_element<mapping.order[Is], Pairs...>...>;
+#else
+        -> List<type_list_element_t<mapping.order[Is], List<Pairs...>>...>;
+#endif
+    using type = decltype(reorder(std::index_sequence_for<Pairs...>{}));
+};
+
+} // namespace _hash
+
 /**
  * @brief Generates a sorted type list based on the hash values of its elements.
  *
@@ -64,9 +123,10 @@ template <
     template <typename...> typename Template, typename... Tys, auto Hasher,
     template <typename, typename> typename Compare>
 struct hash_list<Template<Tys...>, Hasher, Compare> {
-    using sort_result = type_list_sort_t<
+    using _sort = _hash::sort<
         Compare, Template<hash_pair<Tys, Hasher(name_of<Tys>())>...>>;
-    using type = type_list_convert_t<std::type_identity_t, sort_result>;
+    using sort_result = typename _sort::type;
+    using type        = type_list_convert_t<std::type_identity_t, sort_result>;
 };
 
 /// @brief Alias template for `hash_list::type`
@@ -92,18 +152,19 @@ struct hash_value {
     using hash_list = hash_list_t<TypeList, Hasher, Compare>;
     template <typename>
     struct _to_vlist;
-    template <template <typename...> typename Template, typename... Tys>
-    struct _to_vlist<Template<Tys...>> {
-        using type = value_list<Hasher(name_of<Tys>())...>;
+    template <template <typename...> typename Template, typename... Pairs>
+    struct _to_vlist<Template<Pairs...>> {
+        using type = value_list<Pairs::value...>;
     };
-    using type = typename _to_vlist<hash_list>::type;
+    using type = _to_vlist<typename neutron::hash_list<
+        TypeList, Hasher, Compare>::sort_result>::type;
 };
 
 /// @brief Alias template for `hash_value::type`
 ATOM_EXPORT template <
     typename TypeList, auto Hasher = internal::hash,
     template <typename, typename> typename Compare = hash_less>
-using hash_value_t = typename hash_value<TypeList, Hasher, Compare>::type;
+using hash_value_t = hash_value<TypeList, Hasher, Compare>::type;
 
 /**
  * @brief Maps original types to their positions in the sorted hash sequence.
@@ -136,8 +197,15 @@ struct hash_sequence {
     using type =
         std::remove_pointer_t<decltype([]<std::size_t... Is>(
                                            std::index_sequence<Is...>) {
-            return static_cast<std::index_sequence<
-                find<type_list_element_t<Is, TypeList>>()...>*>(nullptr);
+            using sorter = neutron::hash_list<TypeList, Hasher, Compare>::_sort;
+            if constexpr (requires { sorter::mapping; }) {
+                return static_cast<
+                    std::index_sequence<sorter::mapping.inverse[Is]...>*>(
+                    nullptr);
+            } else {
+                return static_cast<std::index_sequence<
+                    find<type_list_element_t<Is, TypeList>>()...>*>(nullptr);
+            }
         }(std::make_index_sequence<type_list_size_v<TypeList>>()))>;
 };
 
@@ -145,7 +213,7 @@ struct hash_sequence {
 ATOM_EXPORT template <
     typename TypeList, auto Hasher = internal::hash,
     template <typename, typename> typename Compare = hash_less>
-using hash_sequence_t = typename hash_sequence<TypeList, Hasher, Compare>::type;
+using hash_sequence_t = hash_sequence<TypeList, Hasher, Compare>::type;
 
 /**
  * @brief Creates a compile-time array of hash values for the given TypeList.
@@ -160,7 +228,11 @@ ATOM_EXPORT template <
     template <typename, typename> typename Compare = hash_less>
 ATOM_ATTRS(ATOM_NODISCARD)
 consteval auto make_hash_array() noexcept {
-    return make_array<hash_value_t<TypeList>>();
+    if constexpr (type_list_size_v<TypeList> == 0) {
+        return std::array<hash_t, 0>{};
+    } else {
+        return make_array<hash_value_t<TypeList, Hasher, Compare>>();
+    }
 }
 
 /**
