@@ -340,4 +340,4 @@ uses Google Benchmark through CMake `FetchContent`.
 
 ## License
 
-Neutron is released under the MIT License. See [LICENSE](LICENSE) for details.
+Neutron is released under the MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](LICENSE) for details.

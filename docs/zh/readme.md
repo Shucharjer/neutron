@@ -139,4 +139,4 @@ ctest --test-dir build/neutron
 
 ## 许可证
 
-Neutron 根据 MIT 许可证发布。详情请参阅 [`LICENSE`](../../LICENSE)。
+Neutron 根据 MIT + NO CLAUDE 许可证（MITNC-1.0）发布。详情请参阅 [`LICENSE`](../../LICENSE)。
