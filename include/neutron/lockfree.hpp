@@ -8,6 +8,7 @@
     #include "neutron/detail/lockfree/cacheline_atomic.hpp"
     #include "neutron/detail/lockfree/hardware_destructive_interference_size.hpp"
     #include "neutron/detail/lockfree/inplace_mpmc_queue.hpp"
+    #include "neutron/detail/lockfree/inplace_mpsc_buffer.hpp"
     #include "neutron/detail/lockfree/inplace_mpsc_queue.hpp"
     #include "neutron/detail/lockfree/inplace_spsc_queue.hpp"
     #include "neutron/detail/lockfree/intrusive_mpsc_queue.hpp"
