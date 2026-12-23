@@ -84,4 +84,4 @@ static_assert(nothrow_conditional_move_constrctible<const nothrow_copy_only>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_nothrow_conditional_movable() { return neutron_test::result(); }

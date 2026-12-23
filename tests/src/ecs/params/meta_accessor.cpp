@@ -23,7 +23,7 @@ void check_metadata(meta_accessor accessor, query<with<const position>>) {
     require(accessor.find(info.hash()) == accessor.begin());
 }
 
-int main() {
+extern "C++" int test_ecs_params_meta_accessor() {
     constexpr auto desc = world_desc | enable_events |
                           add_systems<stage::update, &check_metadata>;
     execution::inline_scheduler sch;

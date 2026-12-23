@@ -466,7 +466,7 @@ void test_deduction_guide_decays_arguments() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_compressed_pair() {
     test_conversion_from_lvalue_pair_copies_each_element_once();
     test_conversion_from_rvalue_pair_moves_each_element_once();
     test_move_construction_moves_each_element_once();

@@ -10,7 +10,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_append() {
     // Appends an empty instance of the template to the list.
     static_assert(std::same_as<
                   append_type_list_t<std::tuple, type_list<int, char>>,

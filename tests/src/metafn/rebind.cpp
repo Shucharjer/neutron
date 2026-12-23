@@ -11,7 +11,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_rebind() {
     // Moves the arguments into another template.
     static_assert(std::same_as<
                   type_list_rebind_t<

@@ -21,6 +21,7 @@
 #endif
 #include "neutron/detail/utility/macros.hpp"
 
+extern "C++" {
 namespace thread_pool_for_test {
 
 using namespace neutron::execution;
@@ -247,5 +248,6 @@ static_assert(sender<_sender>);
 } // namespace _asserts
 
 } // namespace thread_pool_for_test
+}
 
 using thread_pool_for_test::thread_pool;

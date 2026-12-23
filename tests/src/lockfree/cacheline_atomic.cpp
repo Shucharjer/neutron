@@ -5,6 +5,6 @@ import std;
 import neutron;
 #endif
 
-int main() {
+extern "C++" int test_lockfree_cacheline_atomic() {
     return 0;
 }

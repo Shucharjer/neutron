@@ -247,7 +247,7 @@ void test_failed_handler_reports_an_error() {
     require(reports_error(envs));
 }
 
-int main() {
+extern "C++" int test_ecs_params_stop_request() {
     test_a_skipped_system_does_not_trigger_handlers();
     test_any_stop_triggers_once();
     test_error_requires_a_handler_that_actually_runs();

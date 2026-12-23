@@ -180,7 +180,7 @@ void test_query_on_empty_world_yields_nothing() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ecs_params_construct_query() {
     test_query_parameter_sees_entities_spawned_earlier();
     test_writes_through_query_persist();
     test_archetypes_created_after_first_use_are_picked_up();

@@ -9,7 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_element() {
     // Indexed access is zero-based.
     static_assert(std::same_as<
                   type_list_element_t<0, type_list<int, char, double>>, int>);

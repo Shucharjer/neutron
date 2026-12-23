@@ -7,4 +7,4 @@ import neutron;
 #include "require.hpp"
 
 // Placeholder: only checks that the ECS header compiles.
-int main() { return neutron_test::result(); }
+extern "C++" int test_ecs_params_command_list() { return neutron_test::result(); }

@@ -295,7 +295,7 @@ void test_closure_mixes_with_std_adaptors() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ranges_closure() {
     test_call_argument_is_forwarded();
     test_stored_argument_follows_closure_constness();
     test_rvalue_closure_is_invocable();

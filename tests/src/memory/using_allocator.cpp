@@ -90,7 +90,7 @@ void test_successful_construction() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_memory_using_allocator() {
     test_partial_construction_rolls_back();
     require(tracked::alive == 0);
     test_successful_construction();

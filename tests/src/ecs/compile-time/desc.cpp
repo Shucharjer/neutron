@@ -26,7 +26,7 @@ struct empty_application {
     auto run() {}
 };
 
-int main() {
+extern "C++" int test_ecs_compile_time_desc() {
     // Render-stage systems may carry per-system ordering and execution tags.
     constexpr auto desc1 =
         world_desc | enable_render |

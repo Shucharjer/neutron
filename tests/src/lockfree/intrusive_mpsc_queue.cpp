@@ -39,7 +39,7 @@ void test_pushes_from_other_threads_pop_in_order() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_lockfree_intrusive_mpsc_queue() {
     test_pushes_from_other_threads_pop_in_order();
     return neutron_test::result();
 }

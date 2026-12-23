@@ -9,7 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_specific() {
     // Detects specializations of a given template.
     static_assert(is_specific_type_list_v<std::tuple, std::tuple<int>>);
     static_assert(!is_specific_type_list_v<std::tuple, int>);

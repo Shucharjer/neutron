@@ -380,7 +380,7 @@ void test_run_may_only_be_called_once() {
 // --- one hop per frame ---
 
 /// Counts the hops onto the inline scheduler.
-struct counting_scheduler {
+struct runtime_scheduler {
     using scheduler_concept = execution::scheduler_tag;
     int* count;
 
@@ -395,12 +395,12 @@ struct counting_scheduler {
         return execution::forward_progress_guarantee::weakly_parallel;
     }
 
-    bool operator==(const counting_scheduler&) const noexcept = default;
+    bool operator==(const runtime_scheduler&) const noexcept = default;
 };
 
 struct counting_provider {
     int count = 0;
-    auto get_scheduler() noexcept { return counting_scheduler{ &count }; }
+    auto get_scheduler() noexcept { return runtime_scheduler{ &count }; }
 };
 
 constexpr int counted_frames = 10;
@@ -567,7 +567,7 @@ internal::_frame_loop check_worker_completion() {
 }
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_ecs_runtime_runtime() {
     require(this_thread::sync_wait(check_worker_completion()));
     test_scheduler_failure_cleanup();
     test_runtime_resolves_command_buffers();

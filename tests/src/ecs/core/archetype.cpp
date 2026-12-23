@@ -5,6 +5,7 @@
 import std;
 import neutron;
 #else
+    #include <algorithm>
     #include <array>
     #include <cstddef>
     #include <cstdint>
@@ -29,6 +30,39 @@ struct chunked {
 
 template <std::size_t Limit>
 struct neutron::contiguous_limit<chunked<Limit>> {
+    static constexpr auto value = Limit;
+};
+
+template <std::size_t Limit>
+struct allocated_component {
+    using component_concept  = component_tag;
+    using allocator_type     = std::pmr::polymorphic_allocator<>;
+    static inline int budget = -1;
+    static inline int alive  = 0;
+    std::pmr::memory_resource* resource;
+
+    explicit allocated_component(allocator_type alloc = {})
+        : resource(alloc.resource()) {
+        ++alive;
+    }
+    allocated_component(const allocated_component& other) noexcept
+        : resource(other.resource) {
+        ++alive;
+    }
+    allocated_component(const allocated_component&, allocator_type alloc)
+        : resource(alloc.resource()) {
+        if (budget == 0) {
+            throw std::bad_alloc{};
+        }
+        --budget;
+        ++alive;
+    }
+    allocated_component& operator=(const allocated_component&) = default;
+    ~allocated_component() noexcept { --alive; }
+};
+
+template <std::size_t Limit>
+struct neutron::contiguous_limit<allocated_component<Limit>> {
     static constexpr auto value = Limit;
 };
 
@@ -871,6 +905,172 @@ struct MoveOnly {
     std::unique_ptr<int> value;
 };
 
+void test_copy_preserves_rows_and_owns_independent_columns() {
+    archetype_t base{ spread_type<SlowCopy, TagEmpty> };
+    archetype_t source{ base, add_components_t<chunked<4>>{} };
+    constexpr entity_t last = 10;
+    source.reserve(source.capacity() + last);
+    for (entity_t id = 1; id <= last; ++id) {
+        source.emplace(
+            id, SlowCopy{ static_cast<int>(id) }, TagEmpty{}, chunked<4>{ id });
+    }
+    source.erase(2);
+
+    archetype_t moved{ std::move(source) };
+    auto copy = moved;
+    require(copy.hash() == moved.hash());
+    require(std::ranges::equal(copy.hash_list(), moved.hash_list()));
+    require(copy.capacity() == moved.capacity());
+    require(std::ranges::equal(copy.entities(), moved.entities()));
+    require(copy.size() == moved.size());
+    for (auto id : copy.entities()) {
+        auto [flat, block] = copy.at<SlowCopy&, chunked<4>&>(id);
+        require(std::cmp_equal(flat.value, id));
+        require(block.value == id);
+        flat.value           = 0;
+        block.value          = 0;
+        auto [original, row] = moved.at<SlowCopy&, chunked<4>&>(id);
+        require(std::cmp_equal(original.value, id));
+        require(row.value == id);
+    }
+    copy.reserve(copy.capacity() * 2);
+    copy.erase(last);
+    copy.emplace(last + 1);
+    require(std::cmp_equal(std::get<0>(moved.at<SlowCopy&>(last)).value, last));
+}
+
+void test_copy_assignment_replaces_columns_and_keeps_resource() {
+    recording_resource resource;
+    {
+        pmr::archetype source{ spread_type<explicit_copy> };
+        source.emplace(1, explicit_copy{ 8 });
+        pmr::archetype target{ spread_type<SlowCopy>, &resource };
+        target.emplace(2);
+        require(&(target = source) == &target);
+        require(SlowCopy::alive == 0);
+        require(target.get_allocator().resource() == &resource);
+        require(target.hash() == source.hash());
+        require(std::get<0>(target.at<explicit_copy&>(1)).value == 8);
+        const auto& alias = target;
+        const auto calls  = resource.calls;
+        target            = alias;
+        require(resource.calls == calls);
+        auto copy = target;
+        require(
+            copy.get_allocator().resource() ==
+            std::pmr::get_default_resource());
+        target.clear();
+        require(std::get<0>(copy.at<explicit_copy&>(1)).value == 8);
+    }
+    require(resource.outstanding_bytes == 0);
+}
+
+void test_failed_copy_assignment_preserves_both_archetypes() {
+    recording_resource resource;
+    pmr::archetype target{ spread_type<Position>, &resource };
+    target.emplace(1, Position{ .x = 3, .y = 4 });
+    const auto bytes = resource.outstanding_bytes;
+    pmr::archetype source{ spread_type<block_tracker, SlowCopy> };
+    constexpr int rows = 9;
+    for (entity_t id = 1; id <= rows; ++id) {
+        source.emplace(id);
+    }
+    constexpr int successful_rows = 6;
+    block_tracker::budget         = successful_rows;
+    bool thrown                   = false;
+    ATOM_TRY { target = source; }
+    ATOM_CATCH(const std::runtime_error&) { thrown = true; }
+    block_tracker::budget = -1;
+    require(thrown);
+    require(block_tracker::alive == rows);
+    require(SlowCopy::alive == rows);
+    require(resource.outstanding_bytes == bytes);
+    require(std::get<0>(target.at<Position&>(1)).x == 3);
+    require(source.size() == rows);
+}
+
+void test_copy_assignment_rolls_back_allocation_failures() {
+    pmr::archetype source{ spread_type<chunked<16>, SlowCopy> };
+    source.emplace(1);
+    source.emplace(512);
+    recording_resource resource;
+    {
+        pmr::archetype target{ spread_type<Position>, &resource };
+        target.emplace(2, Position{ .x = 3, .y = 4 });
+        const auto bytes = resource.outstanding_bytes;
+        for (std::size_t offset = 0;; ++offset) {
+            resource.fail_call = resource.calls + offset;
+            ATOM_TRY {
+                target = source;
+                break;
+            }
+            ATOM_CATCH(const std::bad_alloc&) {
+                require(resource.outstanding_bytes == bytes);
+                require(std::get<0>(target.at<Position&>(2)).x == 3);
+                require(SlowCopy::alive == 2);
+            }
+        }
+        require(target.size() == 2);
+        require(SlowCopy::alive == 4);
+    }
+    require(resource.outstanding_bytes == 0);
+}
+
+void test_components_use_destination_allocator() {
+    using flat    = allocated_component<0>;
+    using blocked = allocated_component<2>;
+    recording_resource source_pool;
+    recording_resource target_pool;
+    {
+        pmr::archetype source{ spread_type<flat, blocked>, &source_pool };
+        source.emplace(1);
+        source.emplace<flat, blocked>(2);
+        source.emplace(3, flat{}, blocked{});
+        source.emplace<flat, blocked>(
+            std::views::iota(entity_t{ 4 }, entity_t{ 6 }));
+        pmr::archetype target{ spread_type<Position>, &target_pool };
+        target.emplace(1);
+        const auto bytes = target_pool.outstanding_bytes;
+        for (auto* budget : { &flat::budget, &blocked::budget }) {
+            *budget     = 3;
+            bool thrown = false;
+            ATOM_TRY { target = source; }
+            ATOM_CATCH(const std::bad_alloc&) { thrown = true; }
+            *budget = -1;
+            require(thrown);
+            require(target_pool.outstanding_bytes == bytes);
+            require(target.has<Position>() && target.size() == 1);
+            require(flat::alive == 5 && blocked::alive == 5);
+        }
+        target = source;
+        target.reserve(target.capacity() * 2);
+        for (auto id : source.entities()) {
+            auto [first, second] = source.at<flat&, blocked&>(id);
+            require(first.resource == &source_pool);
+            require(second.resource == &source_pool);
+            auto [left, right] = target.at<flat&, blocked&>(id);
+            require(left.resource == &target_pool);
+            require(right.resource == &target_pool);
+        }
+    }
+    require(flat::alive == 0 && blocked::alive == 0);
+    require(source_pool.outstanding_bytes == 0);
+    require(target_pool.outstanding_bytes == 0);
+}
+
+void test_copy_of_move_only_components_requires_empty_rows() {
+    archetype_t source{ spread_type<MoveOnly> };
+    auto copy = source;
+    require(copy.empty() && copy.has<MoveOnly>());
+    source.emplace(1, MoveOnly{ std::make_unique<int>(8) });
+    bool thrown = false;
+    ATOM_TRY { copy = source; }
+    ATOM_CATCH(const std::logic_error&) { thrown = true; }
+    require(thrown);
+    require(copy.empty());
+    require(*std::get<0>(source.at<MoveOnly&>(1)).value == 8);
+}
+
 void test_move_only_components_relocate() {
     archetype_t arche{ type_spreader<MoveOnly>{} };
     const std::size_t count = arche.capacity() * 2;
@@ -1024,7 +1224,7 @@ void test_constexpr() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ecs_core_archetype() {
     test_new_archetype_is_empty_and_knows_its_components();
     test_emplace_accepts_declared_component_order();
     test_emplace_accepts_arbitrary_component_order();
@@ -1052,6 +1252,12 @@ int main() {
     test_failed_construction_releases_everything();
     test_failed_bookkeeping_destroys_the_new_row();
     test_emplace_grows_entity_bookkeeping_geometrically();
+    test_copy_preserves_rows_and_owns_independent_columns();
+    test_copy_assignment_replaces_columns_and_keeps_resource();
+    test_failed_copy_assignment_preserves_both_archetypes();
+    test_copy_assignment_rolls_back_allocation_failures();
+    test_components_use_destination_allocator();
+    test_copy_of_move_only_components_requires_empty_rows();
     test_move_only_components_relocate();
     test_mixed_columns_keep_blocks_across_growth();
     test_gpu_blocks_grow_at_the_default_limit();

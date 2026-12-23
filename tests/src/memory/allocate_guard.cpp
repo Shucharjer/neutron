@@ -141,7 +141,7 @@ static_assert(allocates_in_constant_evaluation());
 
 } // namespace
 
-int main() {
+extern "C++" int test_memory_allocate_guard() {
     test_guard_owns_every_allocation_until_destroyed();
     test_failed_allocation_returns_earlier_ones();
     test_released_allocations_outlive_the_guard();

@@ -518,7 +518,7 @@ void test_compressed_pair_elements() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ranges_views_elements_view() {
     test_vector_matches_std_elements();
     test_vector_view_is_sized();
     test_elements_refer_into_base();

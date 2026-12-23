@@ -153,7 +153,7 @@ void test_move_assignment_transfers_ownership() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_interprocess_shared_memory() {
     test_read_write_is_visible_to_read_only();
     test_reopening_read_write_keeps_content();
     test_opening_missing_region_read_only_throws();

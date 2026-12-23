@@ -7,7 +7,6 @@ import neutron;
     #include <cstddef>
     #include <format>
     #include <ios>
-    #include <iostream>
     #include <memory>
     #include <sstream>
     #include <stdexcept>
@@ -67,7 +66,6 @@ void test_formatter_prints_the_contents() {
 
     const auto text = std::format("{}", ss);
 
-    std::cout << text;
     require(text == "a short string");
 }
 
@@ -269,7 +267,7 @@ void test_extraction_failure_rethrows_the_original_exception() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_string_short_string() {
     test_default_constructible_for_every_capacity();
     test_formatter_prints_the_contents();
     test_insertion_writes_the_contents();

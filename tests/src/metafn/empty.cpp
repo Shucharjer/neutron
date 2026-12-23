@@ -10,7 +10,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_empty() {
     // Produces the same template with no arguments.
     static_assert(
         std::same_as<empty_type_list_t<std::tuple<int, char>>, std::tuple<>>);

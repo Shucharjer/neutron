@@ -4,7 +4,7 @@
     #include <cstddef>
     #include <cstdlib>
     #include <type_traits>
-    #include <neutron/constexpr.hpp>
+    #include <neutron/utility.hpp>
 #endif
 #include "require.hpp"
 
@@ -103,7 +103,7 @@ void test_non_constant_functions_remain_callable() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_utility_constexpr() {
     test_non_constant_callable_takes_the_runtime_branch();
     test_non_constant_functions_remain_callable();
     return neutron_test::result();

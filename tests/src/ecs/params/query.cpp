@@ -22,7 +22,7 @@ using enum stage;
 } // namespace
 
 template <>
-constexpr bool ::neutron::as_component<int> = true;
+inline constexpr bool ::neutron::as_component<int> = true;
 
 using read_query  = query<with<const int&>>;
 using write_query = query<with<int&>>;
@@ -112,7 +112,7 @@ void test_query_buffers() {
 
 void qfn(query<with<int>> qry) {}
 
-int main() {
+extern "C++" int test_ecs_params_query() {
     test_query_buffers();
 
     // The requested accessibility keeps the value category of the component.

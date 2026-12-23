@@ -106,7 +106,7 @@ void test_read_only_map_exposes_const_bytes() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_fstream_file_map() {
     test_written_bytes_survive_reopening();
     test_grown_part_reads_as_zeros();
     test_at_throws_out_of_range();

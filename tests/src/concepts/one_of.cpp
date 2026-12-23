@@ -36,4 +36,4 @@ static_assert(!one_of<void, const void>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_one_of() { return neutron_test::result(); }

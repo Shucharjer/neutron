@@ -98,7 +98,7 @@ void test_closures_are_not_called() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_type_traits_is_function_pointer() {
     test_function_pointers_are_called();
     test_closures_are_not_called();
     return neutron_test::result();

@@ -43,4 +43,4 @@ static_assert(!excluding<const void, void>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_excluding() { return neutron_test::result(); }

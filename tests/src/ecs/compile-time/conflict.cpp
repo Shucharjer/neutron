@@ -205,7 +205,7 @@ void test_worlds_without_conflicts_run_together() {
     require(this_thread::sync_wait(late.run<update>(scheduler, {})));
 }
 
-extern "C++" int main() {
+extern "C++" int test_ecs_compile_time_conflict() {
     test_worlds_without_conflicts_run_together();
     return neutron_test::result();
 }

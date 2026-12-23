@@ -143,7 +143,7 @@ void test_std_get_moves_out_of_rvalue_tuple() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_utility_get() {
     test_member_get_is_called();
     test_nothrow_member_get_is_called();
     test_adl_get_is_called();

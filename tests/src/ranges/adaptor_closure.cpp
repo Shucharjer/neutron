@@ -286,7 +286,7 @@ void test_move_only_composition() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_ranges_adaptor_closure() {
     test_pipe_forwards_closure_category();
     test_pipe_forwards_range_category();
     test_pipe_is_equivalent_to_call();

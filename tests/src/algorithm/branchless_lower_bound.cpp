@@ -48,7 +48,7 @@ void test_empty_range_returns_end() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_algorithm_branchless_lower_bound() {
     test_matches_std_lower_bound_for_every_position();
     test_empty_range_returns_end();
     return neutron_test::result();

@@ -195,7 +195,7 @@ void test_allocated_storage_is_writable() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_concepts_allocator() {
     test_stateless_allocators_compare_equal();
     test_rebound_copy_compares_equal();
     test_allocated_storage_is_writable();

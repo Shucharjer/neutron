@@ -46,7 +46,7 @@ inline bool _set_affinity(std::uint32_t core, std::uint32_t numa) // NOLINT
 #endif
 
     std::uint32_t concurrency = std::thread::hardware_concurrency();
-    concurrency          = concurrency != 0 ? concurrency : 1;
+    concurrency               = concurrency != 0 ? concurrency : 1;
     if (core >= concurrency) [[unlikely]] {
         throw std::runtime_error("try bind unexisted core");
     }
@@ -96,7 +96,7 @@ inline bool _set_affinity(
 #endif
 
     std::uint32_t concurrency = std::thread::hardware_concurrency();
-    concurrency          = concurrency != 0 ? concurrency : 1;
+    concurrency               = concurrency != 0 ? concurrency : 1;
     if (core >= concurrency) [[unlikely]] {
         return false;
     }
@@ -265,7 +265,9 @@ public:
         return affinity_.get_numa();
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) bool consistancy() const noexcept { return consistancy_; }
+    ATOM_ATTRS(ATOM_NODISCARD) bool consistancy() const noexcept {
+        return consistancy_;
+    }
 
     ATOM_ATTRS(ATOM_NODISCARD)
     auto get_id() const noexcept -> std::thread::id { return thread_.get_id(); }

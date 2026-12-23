@@ -57,7 +57,7 @@ struct note {
 };
 
 // NOLINTBEGIN
-int main() {
+extern "C++" int test_reflection_serialize_simdjson() {
     simdjson::ondemand::parser parser;
 
     // deserialize
@@ -230,5 +230,5 @@ int main() {
 }
 // NOLINTEND
 #else
-int main() { return 0; }
+extern "C++" int test_reflection_serialize_simdjson() { return 0; }
 #endif

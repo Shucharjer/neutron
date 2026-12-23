@@ -294,7 +294,7 @@ void test_nodes_recycle_between_two_threads() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_lockfree_intrusive_spsc_queue() {
     test_empty_queue_has_no_front();
     test_single_element_round_trip();
     test_elements_pop_in_fifo_order();

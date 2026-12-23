@@ -10,7 +10,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_erase() {
     // Erases elements matching a predicate.
     static_assert(std::same_as<
                   type_list_erase_if_t<

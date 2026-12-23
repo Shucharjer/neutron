@@ -12,7 +12,7 @@
 using namespace neutron;
 
 template <>
-constexpr bool neutron::as_component<int> = true;
+inline constexpr bool neutron::as_component<int> = true;
 template <>
 constexpr bool neutron::as_component<std::string> = true;
 
@@ -96,7 +96,7 @@ void test_slice_taken_early_follows_later_changes() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_ecs_core_slice() {
     test_slice_views_trivial_components();
     test_slice_views_heap_owning_components();
     test_slice_taken_early_follows_later_changes();

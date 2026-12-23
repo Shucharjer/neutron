@@ -267,7 +267,7 @@ void test_wide_characters_round_trip() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_fstream_fmbuf() {
     test_open_rejects_invalid_modes();
     test_open_fails_when_already_open();
     test_open_rejects_a_zero_window_size();

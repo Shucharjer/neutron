@@ -40,7 +40,7 @@ void test_spin_wait_observes_other_thread() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_parallel_cpu_relax() {
     test_relaxing_for_the_spin_budget_returns();
     test_spin_wait_observes_other_thread();
     return neutron_test::result();

@@ -14,6 +14,7 @@
     #include <memory_resource> // IWYU pragma: keep, for std::pmr::polymorphic_allocator
     #include <ranges>
     #include <span>
+    #include <stdexcept>
     #include <tuple>
     #include <type_traits>
     #include <utility>
@@ -28,7 +29,7 @@
 #include "neutron/detail/ecs/concepts/entity.hpp"
 #include "neutron/detail/ecs/utility/anchor.hpp"
 #include "neutron/detail/memory/allocate_guard.hpp"
-#include "neutron/detail/memory/uninitialized_move_if_noexcept.hpp"
+#include "neutron/detail/memory/using_allocator.hpp"
 #include "neutron/detail/metafn/definition.hpp"
 #include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/metafn/from.hpp"
@@ -89,168 +90,6 @@ inline ATOM_CONSTEXPR_SINCE_CXX26
     }
 }
 
-template <component T>
-ATOM_CONSTEXPR_SINCE_CXX26 void
-    _destroy(void* column, std::size_t first, std::size_t count) noexcept {
-    if constexpr (!std::is_empty_v<T> && !std::is_trivially_destructible_v<T>) {
-        constexpr auto limit = contiguous_limit_of<T>();
-        if constexpr (limit == 0) {
-            std::destroy_n(_row<T>(column, first), count);
-        } else {
-            while (count != 0) {
-                const auto n = (std::min)(count, limit - first % limit);
-                std::destroy_n(_row<T>(column, first), n);
-                first += n;
-                count -= n;
-            }
-        }
-    }
-}
-
-template <component T>
-ATOM_CONSTEXPR_SINCE_CXX26 void _construct(
-    void* column, std::size_t first,
-    std::size_t count) noexcept(std::is_nothrow_default_constructible_v<T>) {
-    if constexpr (!std::is_empty_v<T>) {
-        constexpr auto limit = contiguous_limit_of<T>();
-        if constexpr (limit == 0) {
-            std::uninitialized_value_construct_n(_row<T>(column, first), count);
-        } else {
-            std::size_t done = 0;
-            auto guard       = make_exception_guard<
-                      std::is_nothrow_default_constructible_v<T>>([&]() noexcept {
-                _destroy<T>(column, first, done);
-            });
-            while (done < count) {
-                const auto index = first + done;
-                const auto n = (std::min)(count - done, limit - index % limit);
-                std::uninitialized_value_construct_n(_row<T>(column, index), n);
-                done += n;
-            }
-            guard.dismiss();
-        }
-    }
-}
-
-// Typed construction of one row; `succ` counts the kinds constructed so far.
-
-template <std::size_t Index, typename Components, std::size_t Size>
-ATOM_CONSTEXPR_SINCE_CXX26 bool _clean_for_emplace_one(
-    std::span<void* const, Size> bufs, std::size_t row,
-    std::size_t succ) noexcept {
-    using comp_t = std::remove_cvref_t<type_list_element_t<Index, Components>>;
-
-    if (Index >= succ) {
-        return false;
-    }
-
-    if constexpr (!std::is_empty_v<comp_t>) {
-        std::destroy_at(_row<comp_t>(bufs[Index], row));
-    }
-
-    return true;
-}
-
-template <std::size_t Index, typename Components, std::size_t Size>
-ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally_impl(
-    std::span<void* const, Size> bufs, std::size_t row,
-    std::size_t&
-        succ) noexcept(std::
-                           is_nothrow_default_constructible_v<
-                               type_list_element_t<Index, Components>>) {
-    using comp_t = type_list_element_t<Index, Components>;
-
-    if constexpr (!std::is_empty_v<comp_t>) {
-        std::construct_at(_row<comp_t>(bufs[Index], row));
-    }
-
-    ++succ;
-}
-
-template <component... Components>
-ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally(
-    std::span<void* const, sizeof...(Components)> bufs,
-    std::size_t
-        row) noexcept((std::is_nothrow_default_constructible_v<Components> && ...)) {
-    using list_t = hash_list_t<type_list<Components...>>;
-    using iseq_t = std::index_sequence_for<Components...>;
-
-    constexpr auto nothrow =
-        (std::is_nothrow_default_constructible_v<Components> && ...);
-
-    [[maybe_unused]] std::size_t succ = 0;
-    [[maybe_unused]] auto guard =
-        make_exception_guard<nothrow>([bufs, &succ, row]() noexcept {
-            [bufs, row, succ]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (_clean_for_emplace_one<Is, list_t>(bufs, row, succ) && ...);
-            }(iseq_t());
-        });
-
-    [bufs, row, &succ]<std::size_t... Is>(std::index_sequence<Is...>) {
-        (_emplace_one_normally_impl<Is, list_t>(bufs, row, succ), ...);
-    }(iseq_t());
-
-    guard.dismiss();
-}
-
-template <typename T, typename Tup>
-constexpr bool _nothrow_from_tuple =
-    std::is_empty_v<T> ||
-    std::is_nothrow_constructible_v<
-        T, decltype(rmcvref_first<T>(std::declval<Tup>()))>;
-
-template <
-    std::size_t Index, typename Components, typename Tup, std::size_t Size,
-    typename Comp = type_list_element_t<Index, Components>>
-ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally_impl(
-    std::span<void* const, Size> bufs, std::size_t row, std::size_t& succ,
-    Tup&& vals) noexcept(_nothrow_from_tuple<Comp, Tup>) {
-    if constexpr (!std::is_empty_v<Comp>) {
-        std::construct_at(
-            _row<Comp>(bufs[Index], row),
-            rmcvref_first<Comp>(std::forward<Tup>(vals)));
-    }
-
-    ++succ;
-}
-
-template <component... Components, typename Tup>
-ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally(
-    std::span<void* const, sizeof...(Components)> bufs, std::size_t row,
-    Tup&&
-        vals) noexcept((_nothrow_from_tuple<std::remove_cvref_t<Components>, Tup> && ...)) {
-    using list_t = hash_list_t<type_list<std::remove_cvref_t<Components>...>>;
-    using iseq_t = std::index_sequence_for<Components...>;
-
-    constexpr bool nothrow =
-        (_nothrow_from_tuple<std::remove_cvref_t<Components>, Tup> && ...);
-
-    [[maybe_unused]] std::size_t succ = 0;
-    [[maybe_unused]] auto guard =
-        make_exception_guard<nothrow>([bufs, &succ, row]() noexcept {
-            [bufs, row, succ]<std::size_t... Is>(std::index_sequence<Is...>) {
-                (_clean_for_emplace_one<Is, list_t>(bufs, row, succ) && ...);
-            }(iseq_t());
-        });
-
-    [bufs, row,
-     &succ]<std::size_t... Is>(std::index_sequence<Is...>, auto&& vals) {
-        (_emplace_one_normally_impl<Is, list_t>(
-             bufs, row, succ, std::forward<decltype(vals)>(vals)),
-         ...);
-    }(iseq_t(), std::forward<Tup>(vals));
-
-    guard.dismiss();
-}
-
-template <component... Components>
-ATOM_CONSTEXPR_SINCE_CXX26 void _emplace_one_normally(
-    std::span<void* const, sizeof...(Components)> bufs, std::size_t row,
-    Components&&... vals) noexcept((std::is_nothrow_constructible_v<std::decay_t<Components>, Components> && ...)) {
-    _emplace_one_normally<Components...>(
-        bufs, row, std::forward_as_tuple(std::forward<Components>(vals)...));
-}
-
 } // namespace _archetype
 
 /**
@@ -291,19 +130,24 @@ private:
 
     // Type-erased operations of one component kind. Rows are addressed by
     // index, so no untyped pointer arithmetic is needed.
-    using _alloc_fn    = void* (*)(const allocator_type&, void*, size_type,
-                                size_type);
-    using _relocate_fn = void (*)(void*, void*, size_type) noexcept;
+    using _alloc_fn =
+        void* (*)(const allocator_type&, void*, size_type, size_type);
+    using _relocate_fn =
+        void (*)(const allocator_type&, void*, void*, size_type) noexcept;
     using _dealloc_fn =
         void (*)(const allocator_type&, void*, size_type, size_type) noexcept;
-    using _ctor_fn     = void (*)(void* column, size_type first, size_type n);
+    using _ctor_fn = void (*)(
+        const allocator_type&, void* column, size_type first, size_type n);
+    using _cpy_ctor_fn = void (*)(
+        const allocator_type&, void* dst, const void* src, size_type n);
     using _mov_ctor_fn = void (*)(
-        void* src, size_type src_first, void* dst, size_type dst_first,
-        size_type n);
-    using _mov_assign_fn = void (*)(void* column, size_type dst, size_type src);
-    using _dtor_fn =
-        void (*)(void* column, size_type first, size_type n) noexcept;
-
+        const allocator_type&, void* src, size_type src_first, void* dst,
+        size_type dst_first, size_type n);
+    using _mov_assign_fn = void (*)(
+        const allocator_type&, void* column, size_type dst, size_type src);
+    using _dtor_fn = void (*)(
+        const allocator_type&, void* column, size_type first,
+        size_type n) noexcept;
     template <typename T>
     struct _kind {
         static constexpr size_type _blocks(size_type capacity) noexcept
@@ -376,47 +220,150 @@ private:
             }
         }
 
-        static ATOM_CONSTEXPR_SINCE_CXX26 void move_construct(
-            void* src, size_type src_first, void* dst, size_type dst_first,
-            size_type n) {
-            if constexpr (!std::is_empty_v<T>) {
-                auto* from = _archetype::_row<T>(src, src_first);
-                auto* to   = _archetype::_row<T>(dst, dst_first);
-                if constexpr (copies) {
-                    uninitialized_move_if_noexcept_n(from, n, to);
-                } else {
-                    ATOM_ASSERT(n == 1);
-                    std::construct_at(to, std::move_if_noexcept(*from));
+        using element_alloc = _allocator_t<T>;
+        using traits        = std::allocator_traits<element_alloc>;
+
+        static ATOM_CONSTEXPR_SINCE_CXX26 void destroy(
+            const allocator_type& alloc, void* column, size_type first,
+            size_type count) noexcept {
+            if constexpr (
+                !std::is_empty_v<T> &&
+                (!std::is_trivially_destructible_v<T> ||
+                 requires(element_alloc& allocator, T* ptr) {
+                     allocator.destroy(ptr);
+                 })) {
+                element_alloc allocator{ alloc };
+                while (count != 0) {
+                    traits::destroy(
+                        allocator,
+                        _archetype::_row<T>(column, first + --count));
                 }
             }
         }
 
-        /// @brief Only flat columns with potentially throwing moves need the
-        /// first pass.
+        template <typename Init>
+        static ATOM_CONSTEXPR_SINCE_CXX26 void initialize(
+            const allocator_type& alloc, void* column, size_type first,
+            size_type count, Init init) {
+            constexpr auto limit = contiguous_limit_of<T>();
+            element_alloc allocator{ alloc };
+            if constexpr (limit == 0) {
+                init(
+                    allocator, _archetype::_row<T>(column, first), first,
+                    count);
+            } else {
+                size_type done = 0;
+                auto guard     = make_exception_guard([&]() noexcept {
+                    destroy(alloc, column, first, done);
+                });
+                while (done < count) {
+                    const auto index = first + done;
+                    const auto rows =
+                        (std::min)(count - done, limit - index % limit);
+                    init(
+                        allocator, _archetype::_row<T>(column, index), index,
+                        rows);
+                    done += rows;
+                }
+                guard.dismiss();
+            }
+        }
+
+        static ATOM_CONSTEXPR_SINCE_CXX26 void construct(
+            const allocator_type& alloc, void* column, size_type first,
+            size_type count) {
+            if constexpr (!std::is_empty_v<T>) {
+                initialize(
+                    alloc, column, first, count,
+                    [](element_alloc& allocator, T* dst, size_type,
+                       size_type rows) {
+                        uninitialized_value_construct_n_using_allocator(
+                            allocator, dst, rows);
+                    });
+            }
+        }
+
+        static ATOM_CONSTEXPR_SINCE_CXX26 void copy_construct(
+            const allocator_type& alloc, void* dst, const void* src,
+            size_type count) {
+            if constexpr (std::is_empty_v<T>) {
+                return;
+            } else if constexpr (!std::is_copy_constructible_v<T>) {
+                throw std::logic_error("archetype component is not copyable");
+            } else {
+                initialize(
+                    alloc, dst, 0, count,
+                    [src](
+                        element_alloc& allocator, T* to, size_type index,
+                        size_type rows) {
+                        constexpr auto limit = contiguous_limit_of<T>();
+                        const T* from;
+                        if constexpr (limit == 0) {
+                            from = static_cast<const T*>(src);
+                        } else {
+                            from = static_cast<T* const*>(src)[index / limit];
+                        }
+                        uninitialized_copy_n_using_allocator(
+                            allocator, from, rows, to);
+                    });
+            }
+        }
+
+        static constexpr bool byte_relocatable =
+            trivially_relocatible<T> &&
+            (std::is_same_v<element_alloc, std::allocator<T>> ||
+             (std::is_same_v<
+                  element_alloc, std::pmr::polymorphic_allocator<T>> &&
+              !std::uses_allocator_v<T, element_alloc>));
+
+        static constexpr bool nothrow_move =
+            (std::is_same_v<element_alloc, std::allocator<T>> &&
+             std::is_nothrow_move_constructible_v<T>) ||
+            noexcept(traits::construct(
+                std::declval<element_alloc&>(), std::declval<T*>(),
+                std::declval<T&&>()));
         static constexpr bool copies = !std::is_empty_v<T> &&
                                        contiguous_limit_of<T>() == 0 &&
-                                       !trivially_relocatible<T> &&
-                                       !std::is_nothrow_move_constructible_v<T>;
+                                       !byte_relocatable && !nothrow_move;
 
-        static ATOM_CONSTEXPR_SINCE_CXX26 void
-            relocate(void* src, void* dst, size_type n) noexcept {
+        static ATOM_CONSTEXPR_SINCE_CXX26 void move_construct(
+            const allocator_type& alloc, void* src, size_type src_first,
+            void* dst, size_type dst_first, size_type count) {
+            if constexpr (!std::is_empty_v<T>) {
+                element_alloc allocator{ alloc };
+                auto* from = _archetype::_row<T>(src, src_first);
+                auto* to   = _archetype::_row<T>(dst, dst_first);
+                if constexpr (
+                    !nothrow_move && std::is_copy_constructible_v<T>) {
+                    uninitialized_copy_n_using_allocator(
+                        allocator, static_cast<const T*>(from), count, to);
+                } else {
+                    uninitialized_move_n_using_allocator(
+                        allocator, from, count, to);
+                }
+            }
+        }
+
+        static ATOM_CONSTEXPR_SINCE_CXX26 void relocate(
+            const allocator_type& alloc, void* src, void* dst,
+            size_type count) noexcept {
             if constexpr (
                 !std::is_empty_v<T> && contiguous_limit_of<T>() == 0) {
-                auto* from = static_cast<T*>(src);
-                auto* to   = static_cast<T*>(dst);
-                if constexpr (trivially_relocatible<T>) {
+                if constexpr (byte_relocatable) {
                     if (!std::is_constant_evaluated()) {
-                        std::memcpy(dst, src, n * sizeof(T));
+                        std::memcpy(dst, src, count * sizeof(T));
                         return;
                     }
                 }
-                std::uninitialized_move_n(from, n, to);
-                std::destroy_n(from, n);
+                element_alloc allocator{ alloc };
+                uninitialized_move_n_using_allocator(
+                    allocator, static_cast<T*>(src), count,
+                    static_cast<T*>(dst));
+                destroy(alloc, src, 0, count);
             }
         }
-
         static ATOM_CONSTEXPR_SINCE_CXX26 void move_assign(
-            void* column, size_type dst,
+            const allocator_type&, void* column, size_type dst,
             size_type src) noexcept(std::is_nothrow_move_assignable_v<T>) {
             if constexpr (!std::is_empty_v<T>) {
                 *_archetype::_row<T>(column, dst) =
@@ -443,7 +390,10 @@ private:
             &_kind<Components>::deallocate...
         };
         static constexpr std::array<_ctor_fn, count> ctors{
-            &_archetype::_construct<Components>...
+            &_kind<Components>::construct...
+        };
+        static constexpr std::array<_cpy_ctor_fn, count> cpy_ctors{
+            &_kind<Components>::copy_construct...
         };
         static constexpr std::array<_mov_ctor_fn, count> mov_ctors{
             &_kind<Components>::move_construct...
@@ -452,7 +402,7 @@ private:
             &_kind<Components>::move_assign...
         };
         static constexpr std::array<_dtor_fn, count> dtors{
-            &_archetype::_destroy<Components>...
+            &_kind<Components>::destroy...
         };
     };
 
@@ -491,8 +441,46 @@ public:
     ATOM_CONSTEXPR_SINCE_CXX26
         archetype(const archetype& that, remove_components_t<Components...>);
 
-    archetype(const archetype&)            = delete;
-    archetype& operator=(const archetype&) = delete;
+    /// @brief Copies the layout, entities and component columns.
+    /// @throws std::logic_error if a stored row contains a noncopyable value.
+    ATOM_CONSTEXPR_SINCE_CXX26 archetype(const archetype& that);
+
+    ATOM_CONSTEXPR_SINCE_CXX26
+    archetype(const archetype& that, const allocator_type& alloc)
+        : relocate_fn_(that.relocate_fn_), alloc_(alloc), size_(that.size_),
+          capacity_(that.capacity_), hash_(that.hash_),
+          entity2index_(
+              that.entity2index_.begin(), that.entity2index_.end(), alloc),
+          index2entity_(that.index2entity_, alloc) {
+        _allocate_kinds(that.kinds_);
+        size_type copied = 0;
+        auto guard       = make_exception_guard([&]() noexcept {
+            _destroy_prefix(copied, 0, size_);
+            _release(capacity_);
+        });
+        for (size_type kind = 0; kind < kinds_; ++kind) {
+            _copy_kind(kind, that, kind);
+        }
+        _allocate_columns(capacity_);
+        if (size_ != 0) {
+            for (; copied < kinds_; ++copied) {
+                cpy_ctors_[copied](
+                    alloc_, storage_[copied], that.storage_[copied], size_);
+            }
+        }
+        guard.dismiss();
+    }
+
+    ATOM_CONSTEXPR_SINCE_CXX26 archetype& operator=(const archetype& that) {
+        if (this == &that) {
+            return *this;
+        }
+        constexpr bool propagate =
+            allocator_traits::propagate_on_container_copy_assignment::value;
+        archetype copy(that, propagate ? that.alloc_ : alloc_);
+        std::destroy_at(this);
+        return *std::construct_at(this, std::move(copy));
+    }
 
     ATOM_CONSTEXPR_SINCE_CXX20 archetype(archetype&& that) noexcept;
 
@@ -602,10 +590,11 @@ private:
     ATOM_CONSTEXPR_SINCE_CXX26 void _allocate_kinds(size_type count) {
         auto guard = make_allocate_guard<
             _hash_type, _relocate_fn, _alloc_fn, _dealloc_fn, _ctor_fn,
-            _mov_ctor_fn, _mov_assign_fn, _dtor_fn, void*>(count, alloc_);
+            _cpy_ctor_fn, _mov_ctor_fn, _mov_assign_fn, _dtor_fn, void*>(
+            count, alloc_);
         apply_allocation(
             guard, hash_list_, relocations_, allocs_, deallocs_, ctors_,
-            mov_ctors_, mov_assigns_, dtors_, storage_);
+            cpy_ctors_, mov_ctors_, mov_assigns_, dtors_, storage_);
         kinds_ = count;
         for (size_type i = 0; i < count; ++i) {
             std::construct_at(storage_ + i, nullptr);
@@ -619,6 +608,7 @@ private:
         std::construct_at(allocs_ + kind, Table::allocs[index]);
         std::construct_at(deallocs_ + kind, Table::deallocs[index]);
         std::construct_at(ctors_ + kind, Table::ctors[index]);
+        std::construct_at(cpy_ctors_ + kind, Table::cpy_ctors[index]);
         std::construct_at(mov_ctors_ + kind, Table::mov_ctors[index]);
         std::construct_at(mov_assigns_ + kind, Table::mov_assigns[index]);
         std::construct_at(dtors_ + kind, Table::dtors[index]);
@@ -631,6 +621,7 @@ private:
         std::construct_at(allocs_ + kind, that.allocs_[index]);
         std::construct_at(deallocs_ + kind, that.deallocs_[index]);
         std::construct_at(ctors_ + kind, that.ctors_[index]);
+        std::construct_at(cpy_ctors_ + kind, that.cpy_ctors_[index]);
         std::construct_at(mov_ctors_ + kind, that.mov_ctors_[index]);
         std::construct_at(mov_assigns_ + kind, that.mov_assigns_[index]);
         std::construct_at(dtors_ + kind, that.dtors_[index]);
@@ -665,6 +656,7 @@ private:
         _deallocate_meta(allocs_);
         _deallocate_meta(deallocs_);
         _deallocate_meta(ctors_);
+        _deallocate_meta(cpy_ctors_);
         _deallocate_meta(mov_ctors_);
         _deallocate_meta(mov_assigns_);
         _deallocate_meta(dtors_);
@@ -694,7 +686,7 @@ private:
 
         if (index != last_index) {
             for (size_type i = 0; i < kinds_; ++i) {
-                mov_assigns_[i](storage_[i], index, last_index);
+                mov_assigns_[i](alloc_, storage_[i], index, last_index);
             }
 
             const auto last_entity     = index2entity_[last_index];
@@ -722,7 +714,7 @@ private:
                     continue;
                 }
                 if (i < copied && ops.relocations[i] == nullptr) {
-                    ops.dtors[i](next[i], 0, size_);
+                    ops.dtors[i](alloc_, next[i], 0, size_);
                 }
                 ops.deallocs[i](alloc_, next[i], capacity, capacity_);
             }
@@ -733,7 +725,7 @@ private:
         for (; copied < count; ++copied) {
             if (ops.relocations[copied] == nullptr) {
                 ops.mov_ctors[copied](
-                    storage_[copied], 0, next[copied], 0, size_);
+                    alloc_, storage_[copied], 0, next[copied], 0, size_);
             }
         }
         guard.dismiss();
@@ -742,9 +734,9 @@ private:
                 continue;
             }
             if (ops.relocations[i] == nullptr) {
-                ops.dtors[i](storage_[i], 0, size_);
+                ops.dtors[i](alloc_, storage_[i], 0, size_);
             } else {
-                ops.relocations[i](storage_[i], next[i], size_);
+                ops.relocations[i](alloc_, storage_[i], next[i], size_);
             }
             ops.deallocs[i](alloc_, storage_[i], capacity_, capacity_);
             storage_[i] = next[i];
@@ -804,10 +796,10 @@ private:
 
     // rollback
 
-    ATOM_CONSTEXPR_SINCE_CXX26 void
-        _destroy_prefix(size_type count, size_type index) noexcept {
+    ATOM_CONSTEXPR_SINCE_CXX26 void _destroy_prefix(
+        size_type count, size_type index, size_type rows = 1) noexcept {
         for (size_type kind = 0; kind < count; ++kind) {
-            dtors_[kind](storage_[kind], index, 1);
+            dtors_[kind](alloc_, storage_[kind], index, rows);
         }
     }
 
@@ -818,10 +810,7 @@ private:
             return;
         }
 
-        for (size_type kind = 0; kind < kinds_; ++kind) {
-            dtors_[kind](storage_[kind], original_size, appended);
-        }
-
+        _destroy_prefix(kinds_, original_size, appended);
         while (size_ > original_size) {
             entity2index_.erase(index2entity_.back());
             index2entity_.pop_back();
@@ -874,15 +863,43 @@ private:
     }
 
     template <typename Ty, typename Tup>
-    ATOM_CONSTEXPR_SINCE_CXX26 static void
+    ATOM_CONSTEXPR_SINCE_CXX26 void
         _construct_from_tuple(void* column, size_type index, Tup&& tuple) {
         if constexpr (!std::is_empty_v<Ty>) {
-            std::construct_at(
-                _archetype::_row<Ty>(column, index),
+            _allocator_t<Ty> allocator{ alloc_ };
+            std::allocator_traits<_allocator_t<Ty>>::construct(
+                allocator, _archetype::_row<Ty>(column, index),
                 rmcvref_first<Ty>(std::forward<Tup>(tuple)));
         }
     }
 
+    template <component... Components, typename Tup>
+    ATOM_CONSTEXPR_SINCE_CXX26 void
+        _construct_row(type_list<Components...>, Tup&& tuple) {
+        size_type finished = 0;
+        auto guard         = make_exception_guard([&]() noexcept {
+            _destroy_prefix(finished, size_);
+        });
+        ((_construct_from_tuple<Components>(
+              storage_[finished], size_, std::forward<Tup>(tuple)),
+          ++finished),
+         ...);
+        guard.dismiss();
+    }
+
+    template <component... Components>
+    ATOM_CONSTEXPR_SINCE_CXX26 void
+        _construct_rows(type_list<Components...>, size_type count) {
+        size_type finished = 0;
+        auto guard         = make_exception_guard([&]() noexcept {
+            _destroy_prefix(finished, size_, count);
+        });
+        ((_kind<Components>::construct(
+              alloc_, storage_[finished], size_, count),
+          ++finished),
+         ...);
+        guard.dismiss();
+    }
     template <typename MissingCtor>
     ATOM_CONSTEXPR_SINCE_CXX26 void _transfer(
         entity_t entity, archetype& target, MissingCtor&& missing_ctor) {
@@ -909,7 +926,7 @@ private:
             if (source_kind < kinds_ &&
                 hash_list_[source_kind] == target.hash_list_[target_kind]) {
                 target.mov_ctors_[target_kind](
-                    storage_[source_kind], source_index,
+                    target.alloc_, storage_[source_kind], source_index,
                     target.storage_[target_kind], target_index, 1);
                 ++source_kind;
             } else {
@@ -976,12 +993,12 @@ private:
         // On throw, kinds [0, idx) were constructed at row `size_`.
         auto guard = make_exception_guard([this, &idx]() noexcept {
             for (size_type i = idx; i-- > 0;) {
-                dtors_[i](storage_[i], size_, 1);
+                dtors_[i](alloc_, storage_[i], size_, 1);
             }
         });
 
         for (; idx < kinds_; ++idx) {
-            ctors_[idx](storage_[idx], size_, 1);
+            ctors_[idx](alloc_, storage_[idx], size_, 1);
         }
 
         guard.dismiss();
@@ -999,9 +1016,7 @@ private:
         auto guard = make_exception_guard([this, entity]() noexcept {
             _unstage_entity(entity);
         });
-        _archetype::_emplace_one_normally<Components...>(
-            std::span<void* const, sizeof...(Components)>{ storage_, kinds_ },
-            size_);
+        _construct_rows(type_list<Components...>{}, 1);
         guard.dismiss();
         ++size_;
     }
@@ -1026,19 +1041,7 @@ private:
             bind_entity(entity);
         }
 
-        constexpr bool nothrow =
-            (std::is_nothrow_default_constructible_v<Components> && ...);
-        size_type finished = 0;
-        auto rollback      = make_exception_guard<nothrow>([&]() noexcept {
-            for (size_type i = 0; i < finished; ++i) {
-                dtors_[i](storage_[i], currsize, append);
-            }
-        });
-        ((_archetype::_construct<Components>(
-              storage_[finished], currsize, append),
-          ++finished),
-         ...);
-        rollback.dismiss();
+        _construct_rows(type_list<Components...>{}, append);
         guard.dismiss();
     }
 
@@ -1111,9 +1114,11 @@ private:
         auto guard = make_exception_guard([this, entity]() noexcept {
             _unstage_entity(entity);
         });
-        _archetype::_emplace_one_normally(
-            std::span<void* const, sizeof...(Components)>{ storage_, kinds_ },
-            size_, std::forward<Components>(comps)...);
+        using sorted =
+            hash_list_t<type_list<std::remove_cvref_t<Components>...>>;
+        _construct_row(
+            sorted{},
+            std::forward_as_tuple(std::forward<Components>(comps)...));
         guard.dismiss();
         ++size_;
     }
@@ -1128,9 +1133,7 @@ private:
         auto guard = make_exception_guard([this, entity]() noexcept {
             _unstage_entity(entity);
         });
-        _archetype::_emplace_one_normally<Components...>(
-            std::span<void* const, sizeof...(Components)>{ storage_, kinds_ },
-            size_, std::forward<Tup>(vals));
+        _construct_row(type_list<Components...>{}, std::forward<Tup>(vals));
         guard.dismiss();
         ++size_;
     }
@@ -1245,6 +1248,7 @@ private:
     _alloc_fn* allocs_           = nullptr;
     _dealloc_fn* deallocs_       = nullptr;
     _ctor_fn* ctors_             = nullptr;
+    _cpy_ctor_fn* cpy_ctors_     = nullptr;
     _mov_ctor_fn* mov_ctors_     = nullptr;
     _mov_assign_fn* mov_assigns_ = nullptr;
     _dtor_fn* dtors_             = nullptr;
@@ -1380,6 +1384,12 @@ ATOM_CONSTEXPR_SINCE_CXX26 archetype<Alloc>::archetype(
 }
 
 template <unfancy_byte_allocator Alloc>
+ATOM_CONSTEXPR_SINCE_CXX26 archetype<Alloc>::archetype(const archetype& that)
+    : archetype(
+          that, allocator_traits::select_on_container_copy_construction(
+                    that.alloc_)) {}
+
+template <unfancy_byte_allocator Alloc>
 ATOM_CONSTEXPR_SINCE_CXX20
     archetype<Alloc>::archetype(archetype&& that) noexcept
     : relocate_fn_(that.relocate_fn_), alloc_(that.alloc_),
@@ -1388,6 +1398,7 @@ ATOM_CONSTEXPR_SINCE_CXX20
       allocs_(std::exchange(that.allocs_, nullptr)),
       deallocs_(std::exchange(that.deallocs_, nullptr)),
       ctors_(std::exchange(that.ctors_, nullptr)),
+      cpy_ctors_(std::exchange(that.cpy_ctors_, nullptr)),
       mov_ctors_(std::exchange(that.mov_ctors_, nullptr)),
       mov_assigns_(std::exchange(that.mov_assigns_, nullptr)),
       dtors_(std::exchange(that.dtors_, nullptr)),
@@ -1401,9 +1412,7 @@ ATOM_CONSTEXPR_SINCE_CXX20
 
 template <unfancy_byte_allocator Alloc>
 ATOM_CONSTEXPR_SINCE_CXX26 archetype<Alloc>::~archetype() noexcept {
-    for (size_type i = 0; i < kinds_; ++i) {
-        dtors_[i](storage_[i], 0, size_);
-    }
+    _destroy_prefix(kinds_, 0, size_);
     _release(capacity_);
 }
 
@@ -1563,9 +1572,7 @@ ATOM_CONSTEXPR_SINCE_CXX26 void archetype<Alloc>::reserve(size_type n) {
 
 template <unfancy_byte_allocator Alloc>
 ATOM_CONSTEXPR_SINCE_CXX26 void archetype<Alloc>::clear() {
-    for (size_type i = 0; i < kinds_; ++i) {
-        dtors_[i](storage_[i], 0, size_);
-    }
+    _destroy_prefix(kinds_, 0, size_);
     index2entity_.clear();
     entity2index_.clear();
     size_ = 0;
@@ -1594,7 +1601,7 @@ ATOM_CONSTEXPR_SINCE_CXX26 void archetype<Alloc>::transfer(
     [[maybe_unused]] add_components_t<Components...>) {
     _transfer(
         entity, target, [&target](size_type kind, size_type index, _hash_type) {
-            target.ctors_[kind](target.storage_[kind], index, 1);
+            target.ctors_[kind](target.alloc_, target.storage_[kind], index, 1);
         });
 }
 

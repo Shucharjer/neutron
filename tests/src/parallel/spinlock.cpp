@@ -22,7 +22,7 @@ void test_try_lock_succeeds_after_guard_unlocks() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_parallel_spinlock() {
     test_try_lock_succeeds_after_guard_unlocks();
     return neutron_test::result();
 }

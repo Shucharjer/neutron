@@ -57,7 +57,7 @@ void test_constrained_function_accepts_string_like_arguments() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_string_string_view_like() {
     test_constrained_function_accepts_string_like_arguments();
     return neutron_test::result();
 }

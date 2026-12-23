@@ -42,7 +42,7 @@ void test_increment_past_max_wraps_to_zero() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_id_t() {
     test_increment_past_max_wraps_to_zero();
     return neutron_test::result();
 }

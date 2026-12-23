@@ -142,7 +142,7 @@ void test_format_honours_width_and_alignment() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_string_tstring() {
     test_construct_from_runtime_array();
     test_equality_is_symmetric();
     test_same_length_ordering();

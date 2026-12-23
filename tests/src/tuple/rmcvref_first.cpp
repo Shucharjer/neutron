@@ -115,7 +115,7 @@ void test_shared_tuple_element_is_found() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_tuple_rmcvref_first() {
     test_finds_the_first_stripped_match();
     test_rvalue_tuple_moves_the_element_out();
     test_forwarding_tuple_forwards_its_references();

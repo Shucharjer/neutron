@@ -9,7 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_definition() {
     // List detection.
     static_assert(is_type_list_v<type_list<int, char>>);
     static_assert(!is_type_list_v<int>);

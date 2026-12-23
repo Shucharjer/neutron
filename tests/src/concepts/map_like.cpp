@@ -65,4 +65,4 @@ static_assert(!map_like<std::pair<const int, int>>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_map_like() { return neutron_test::result(); }

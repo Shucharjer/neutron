@@ -85,7 +85,7 @@ void test_get_last_writes_only_the_last_match() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_tuple_last() {
     test_get_last_refers_to_the_last_match();
     test_get_last_writes_only_the_last_match();
     return neutron_test::result();

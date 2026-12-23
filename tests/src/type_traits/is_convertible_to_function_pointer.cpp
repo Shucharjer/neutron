@@ -180,7 +180,7 @@ void test_unconvertible_callables_remain_callable() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_type_traits_is_convertible_to_function_pointer() {
     test_capturing_lambdas_do_not_convert();
     test_convertible_callables_are_called_through_pointer();
     test_unconvertible_functor_is_not_converted();

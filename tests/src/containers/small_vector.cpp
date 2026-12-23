@@ -387,7 +387,7 @@ void test_iterators_visit_every_element() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_containers_small_vector() {
     test_default_constructor_uses_inline_capacity();
     test_initializer_list_constructs_elements_not_count();
     test_count_constructor_value_initializes();

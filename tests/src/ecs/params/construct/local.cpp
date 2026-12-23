@@ -38,7 +38,7 @@ void test_local_is_value_initialized_and_persists() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_ecs_params_construct_local() {
     test_local_is_value_initialized_and_persists();
     return neutron_test::result();
 }

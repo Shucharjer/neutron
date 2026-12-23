@@ -116,7 +116,7 @@ void test_deduced_container_holds_range_elements() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_iterator_phony_input_iterator() {
     test_deduced_container_holds_range_elements();
     return neutron_test::result();
 }

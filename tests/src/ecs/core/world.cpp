@@ -24,7 +24,7 @@ void test_world_without_systems_is_constructible() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ecs_core_world() {
     test_world_without_systems_is_constructible();
     return neutron_test::result();
 }

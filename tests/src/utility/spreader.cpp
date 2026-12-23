@@ -106,7 +106,7 @@ void test_values_are_deduced_at_runtime() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_spreader() {
     test_overloads_are_selected_by_type_count();
     test_values_are_deduced_at_runtime();
     return neutron_test::result();

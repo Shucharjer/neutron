@@ -39,4 +39,4 @@ static_assert(!same<void, const void>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_same() { return neutron_test::result(); }

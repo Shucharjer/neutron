@@ -119,7 +119,7 @@ void test_run_loop_runs_work_on_its_thread() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_execution_execution() {
     test_then_transforms_the_value();
     test_just_sends_multiple_values();
     test_let_value_continues_with_a_new_sender();

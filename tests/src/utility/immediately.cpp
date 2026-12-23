@@ -52,7 +52,7 @@ void test_only_tagged_calls_run_immediately() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_immediately() {
     test_only_tagged_calls_run_immediately();
     return neutron_test::result();
 }

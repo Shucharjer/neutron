@@ -98,4 +98,4 @@ static_assert(value_constructed_n == array_t{});
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_memory_raw_memory() { return neutron_test::result(); }

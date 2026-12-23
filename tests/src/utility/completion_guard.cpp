@@ -49,7 +49,7 @@ void test_exception_guard_runs_when_not_dismissed() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_completion_guard() {
     test_null_guard_never_runs_its_callback();
     test_dismissed_exception_guard_does_not_run();
     test_exception_guard_runs_when_not_dismissed();

@@ -221,7 +221,7 @@ void test_failed_try_emplace_leaves_the_map_unchanged() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_containers_shift_map() {
     test_initializer_list_constructs_at_runtime();
     test_pmr_default_constructs_empty();
     test_pmr_allocator_constructors_construct_empty();

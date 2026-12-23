@@ -432,7 +432,7 @@ static_assert(graph_plan::slot_of[0] == graph_plan::npos);
 static_assert(graph_plan::slot_of[3] == graph_plan::npos);
 
 /// Wraps the inline scheduler and counts the dispatches.
-struct counting_scheduler {
+struct environment_scheduler {
     using scheduler_concept = execution::scheduler_tag;
     int* count;
 
@@ -447,13 +447,13 @@ struct counting_scheduler {
         return execution::forward_progress_guarantee::weakly_parallel;
     }
 
-    bool operator==(const counting_scheduler&) const noexcept = default;
+    bool operator==(const environment_scheduler&) const noexcept = default;
 };
 
 int count_dispatches(auto& envs) {
     int count = 0;
     this_thread::sync_wait(
-        envs.template run<update>(counting_scheduler{ &count }, {}));
+        envs.template run<update>(environment_scheduler{ &count }, {}));
     return count;
 }
 
@@ -897,7 +897,7 @@ void test_accesses_without_conflicts_are_accepted() {
         this_thread::sync_wait(separate.run<update>(pool.get_scheduler(), {})));
 }
 
-extern "C++" int main() {
+extern "C++" int test_ecs_runtime_run_env() {
     test_each_world_gets_a_run_env();
     test_run_returns_a_lazy_sender();
     test_systems_run_in_dependency_order();

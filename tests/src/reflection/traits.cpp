@@ -60,7 +60,7 @@ enum class color : unsigned char {
     green
 };
 
-int main() {
+extern "C++" int test_reflection_traits() {
     test_traits<int>();
     test_traits<std::string>();
     test_traits<empty>();

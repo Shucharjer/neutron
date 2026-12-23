@@ -156,7 +156,7 @@ void test_values_cross_threads_in_order() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_lockfree_inplace_spsc_queue() {
     test_single_element_can_be_popped();
     test_every_slot_is_usable();
     test_move_only_values_are_moved_in();

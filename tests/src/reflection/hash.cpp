@@ -11,7 +11,7 @@
 
 using namespace neutron;
 
-extern "C++" int main() {
+extern "C++" int test_reflection_hash() {
     // name_of yields the spelled type name; hash_of hashes that name.
     {
         static_assert(name_of<int>() == "int");

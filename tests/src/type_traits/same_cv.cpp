@@ -122,7 +122,7 @@ void test_pointer_reads_volatile_owner() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_type_traits_same_cv() {
     test_pointer_writes_through_mutable_owner();
     test_pointer_reads_const_owner();
     test_pointer_reads_volatile_owner();

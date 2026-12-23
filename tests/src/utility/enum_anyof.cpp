@@ -95,7 +95,7 @@ void test_named_initializer_list_is_accepted() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_enum_anyof() {
     test_runtime_values_match_listed_bits();
     test_named_initializer_list_is_accepted();
     return neutron_test::result();

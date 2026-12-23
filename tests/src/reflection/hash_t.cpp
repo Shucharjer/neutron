@@ -38,7 +38,7 @@ void test_hash_widens_to_long_hash_losslessly() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_reflection_hash_t() {
     test_hash_widens_to_long_hash_losslessly();
     return neutron_test::result();
 }

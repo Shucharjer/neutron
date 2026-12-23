@@ -72,7 +72,7 @@ void test_to_list_deduces_value_type() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ranges_to() {
     test_to_vector_from_map_values();
     test_result_composes_with_views();
     test_to_string_from_array();

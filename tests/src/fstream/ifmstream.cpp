@@ -272,7 +272,7 @@ void test_swap_exchanges_files() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_fstream_ifmstream() {
     test_getline_crosses_windows();
     test_formatted_input_parses_numbers();
     test_get_and_peek();

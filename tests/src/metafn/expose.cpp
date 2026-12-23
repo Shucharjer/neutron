@@ -10,7 +10,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_expose() {
     // Expands matching specializations one level.
     static_assert(std::same_as<
                   type_list_expose_t<

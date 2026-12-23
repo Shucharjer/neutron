@@ -32,7 +32,7 @@ void test_max_returns_largest_of_three() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_algorithm_minmax() {
     test_min_returns_smallest_of_three();
     test_max_returns_largest_of_three();
     return neutron_test::result();

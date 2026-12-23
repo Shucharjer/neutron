@@ -209,7 +209,7 @@ void test_push_back_grows_geometrically() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_ecs_utility_anchor() {
     test_reserve_preserves_elements();
     test_data_reference_follows_reallocation();
     test_span_writes_through_to_storage();

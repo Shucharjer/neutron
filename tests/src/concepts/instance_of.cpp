@@ -64,4 +64,4 @@ static_assert(!instance_of<std::vector<int>[2], std::vector>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_instance_of() { return neutron_test::result(); }

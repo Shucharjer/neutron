@@ -236,7 +236,7 @@ void test_dispatch_appends_from_cxx20_input_range() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_ranges_concepts() {
     test_dispatch_constructs_from_common_range();
     test_dispatch_appends_from_non_common_range();
     test_dispatch_appends_from_cxx20_input_range();

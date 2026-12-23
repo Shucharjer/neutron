@@ -121,7 +121,7 @@ void test_large_values_match_operators() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_utility_mask() {
     test_size_t_matches_operators();
     test_narrow_types_match_operators();
     test_large_values_match_operators();

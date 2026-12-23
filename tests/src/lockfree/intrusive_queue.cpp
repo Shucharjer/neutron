@@ -75,7 +75,7 @@ void test_move_construction_keeps_both_empty_at_runtime() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_lockfree_intrusive_queue() {
     test_move_construction_keeps_both_empty_at_runtime();
     return neutron_test::result();
 }

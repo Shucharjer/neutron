@@ -11,7 +11,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_export() {
     // Collects the arguments of matching specializations; others are dropped.
     static_assert(
         std::same_as<

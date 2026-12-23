@@ -168,7 +168,7 @@ void test_init_uninitialized_links_raw_memory() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_memory_freeable_bytes() {
     test_free_list<8, 8, 4>();
     test_free_list<24, 8, 7>();
     test_free_list<1, 32, 3>();

@@ -314,7 +314,7 @@ void test_empty_subrange() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_iterator_iter_wrapper() {
     test_dereference_base_and_distance();
     test_increment_and_decrement();
     test_offsets_and_subscript();

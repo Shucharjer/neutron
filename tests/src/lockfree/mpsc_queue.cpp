@@ -17,4 +17,4 @@ import neutron;
 //     }
 // });
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_lockfree_mpsc_queue() { return neutron_test::result(); }

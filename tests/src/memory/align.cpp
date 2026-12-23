@@ -36,4 +36,4 @@ static_assert(align_down(8U, 4) == 8);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_memory_align() { return neutron_test::result(); }

@@ -45,33 +45,23 @@ function(exec_dir dir prefix output_dir as_test strip_output)
   endforeach()
 endfunction()
 
-function(exec_standard_dir_options dir prefix)
-  set(options ${ARGN})
-  file(GLOB_RECURSE source RELATIVE ${dir}/src ${dir}/src/*.cpp)
-  foreach(src ${source})
-    get_filename_component(exec_raw ${src} NAME_WE)
-    string(REPLACE ".cpp" "" exec_base ${exec_raw})
-    string(REPLACE "/" "_" exec_name ${exec_base})
-    set(exec_name ${prefix}${exec_name})
-    target_compile_options(${exec_name} PRIVATE ${options})
-  endforeach()
-endfunction()
+function(neutron_test_suite dir output_dir library)
+  file(GLOB_RECURSE sources CONFIGURE_DEPENDS RELATIVE ${dir}/src ${dir}/src/*.cpp)
+  list(REMOVE_ITEM sources main.cpp)
+  add_executable(neutron_tests ${dir}/src/main.cpp)
+  target_link_libraries(neutron_tests PRIVATE ${library})
+  target_include_directories(neutron_tests PRIVATE ${dir}/include ${output_dir})
+  set_target_properties(neutron_tests PROPERTIES
+    CXX_SCAN_FOR_MODULES ${NEUTRON_BUILD_MODULE}
+    RUNTIME_OUTPUT_DIRECTORY ${output_dir})
 
-# Like exec_standard_dir, for sources that use the `neutron` module, which LIBS
-# provide. The sources listed in UNIT_SOURCES (relative to `${dir}/src`) use
-# what the module does not export: each one is compiled as an implementation
-# unit of `neutron`, which imports std itself, since a module unit cannot get
-# imports from an included file; the `main` of the source has to be
-# `extern "C++"`.
-function(exec_standard_dir_module dir prefix output_dir as_test)
-  cmake_parse_arguments(ARG "" "" "LIBS;UNIT_SOURCES" ${ARGN})
-
-  file(GLOB_RECURSE source RELATIVE ${dir}/src ${dir}/src/*.cpp)
-  foreach(src_file ${source})
-    string(REPLACE ".cpp" "" exec_base ${src_file})
-    string(REPLACE "/" "." exec_name ${exec_base})
-    set(exec_name ${prefix}${exec_name})
-    if(src_file IN_LIST ARG_UNIT_SOURCES)
+  set(catalog "")
+  foreach(src_file IN LISTS sources)
+    string(REGEX REPLACE "\\.cpp$" "" name "${src_file}")
+    string(MAKE_C_IDENTIFIER "test_${name}" entry)
+    string(REPLACE "/" "." name "${name}")
+    string(APPEND catalog "TEST_CASE(\"${name}\", ${entry})\n")
+    if(NEUTRON_BUILD_MODULE AND src_file IN_LIST ARGN)
       # A source cannot become a module unit conditionally, so it is included
       # by a generated one.
       set(unit_file ${CMAKE_CURRENT_BINARY_DIR}/module_units/${src_file})
@@ -90,25 +80,16 @@ function(exec_standard_dir_module dir prefix output_dir as_test)
         "import std;\n"
         "#include \"${dir}/src/${src_file}\"\n")
       file(GENERATE OUTPUT ${unit_file} CONTENT "${unit_content}")
-      add_executable(${exec_name} ${unit_file})
-      # The internal entities of a test may appear in module templates, which
-      # is fine since its purview is not shared with other translation units.
-      target_compile_options(${exec_name} PRIVATE
-        $<$<CXX_COMPILER_ID:GNU>:-Wno-subobject-linkage>)
+      target_sources(neutron_tests PRIVATE ${unit_file})
+      set_property(SOURCE ${unit_file} APPEND PROPERTY COMPILE_OPTIONS
+                   $<$<CXX_COMPILER_ID:GNU>:-Wno-subobject-linkage>)
     else()
-      add_executable(${exec_name} ${dir}/src/${src_file})
-    endif()
-    target_include_directories(${exec_name} PRIVATE $<BUILD_INTERFACE:${dir}/include>)
-    target_link_libraries(${exec_name} PRIVATE ${ARG_LIBS})
-    set_target_properties(${exec_name} PROPERTIES
-      CXX_SCAN_FOR_MODULES ON
-      RUNTIME_OUTPUT_DIRECTORY ${output_dir}
-    )
-    if(as_test)
-      add_test(NAME ${exec_name} COMMAND $<TARGET_FILE:${exec_name}>)
-      set_tests_properties(${exec_name} PROPERTIES TIMEOUT 30)
+      target_sources(neutron_tests PRIVATE ${dir}/src/${src_file})
     endif()
   endforeach()
+  file(GENERATE OUTPUT ${output_dir}/test_cases.inc CONTENT "${catalog}")
+  add_test(NAME neutron_tests COMMAND neutron_tests)
+  set_tests_properties(neutron_tests PROPERTIES TIMEOUT 180)
 endfunction()
 
 # Sources that must not compile. Each one is a target excluded from the

@@ -424,7 +424,7 @@ void test_multiple_producers_and_consumers_handle_each_value_once() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_lockfree_inplace_mpmc_queue() {
     ATOM_TRY {
         test_an_empty_queue_cannot_be_popped();
         test_single_element_can_be_popped();

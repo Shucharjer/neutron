@@ -54,7 +54,7 @@ void test_split_fields_hold_independent_values() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_lockfree_hardware_destructive_interference_size() {
     test_split_fields_are_line_aligned();
     test_split_fields_hold_independent_values();
     return neutron_test::result();

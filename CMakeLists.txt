@@ -285,12 +285,11 @@ if(BUILD_NEUTRON_TESTING)
   enable_testing()
   option(ATOM_TEST_SEE_ALL_TEMPLATE_BACKTRACE OFF)
   set(tests_dir ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-  set(tests_output_dir ${CMAKE_CURRENT_BINARY_DIR}/tests)
   if(NEUTRON_BUILD_MODULE)
     # The tests import neutron and std. These ones check internals, which the
     # module does not export, so they are implementation units of neutron.
     set(internal_tests
-        constexpr.cpp
+        utility/constexpr.cpp
         ecs/compile-time/command_pool.cpp
         ecs/compile-time/conflict.cpp
         ecs/compile-time/query_cache.cpp
@@ -315,7 +314,7 @@ if(BUILD_NEUTRON_TESTING)
         lockfree/inplace_spsc_queue.cpp
         lockfree/intrusive_mpsc_queue.cpp
         lockfree/node.cpp
-        mask.cpp
+        utility/mask.cpp
         memory/freeable_bytes.cpp
         memory/object_pool.cpp
         ranges/adaptor_closure.cpp
@@ -327,42 +326,37 @@ if(BUILD_NEUTRON_TESTING)
         utility/compressed_element.cpp
         utility/get.cpp
         utility/pipeline.cpp)
-    exec_standard_dir_module(${tests_dir} "tests." ${tests_output_dir} true
-                             LIBS neutron_module
-                             UNIT_SOURCES ${internal_tests})
-  else()
-    exec_standard_dir(${tests_dir} "tests." ${tests_output_dir} true neutron)
-  endif()
-  if(NEUTRON_BUILD_MODULE)
+    neutron_test_suite(${tests_dir} ${CMAKE_CURRENT_BINARY_DIR} neutron_module ${internal_tests})
     exec_fail_dir(${tests_dir}/fail "tests.fail." MODULES LIBS neutron_module)
   else()
+    neutron_test_suite(${tests_dir} ${CMAKE_CURRENT_BINARY_DIR} neutron)
     exec_fail_dir(${tests_dir}/fail "tests.fail." LIBS neutron)
   endif()
   if(ATOM_TEST_SEE_ALL_TEMPLATE_BACKTRACE)
-    exec_dir_options(${tests_dir} "tests." -ftemplate-backtrace-limit=0)
+    target_compile_options(neutron_tests PRIVATE -ftemplate-backtrace-limit=0)
   endif()
-  add_executable(tests.reflection.name_of-cxx20 ${tests_dir}/ver/reflection/name_of.cpp)
-  target_link_libraries(tests.reflection.name_of-cxx20 PRIVATE neutron)
+  add_executable(neutron_tests.reflection.name_of-cxx20 ${tests_dir}/ver/reflection/name_of.cpp)
+  target_link_libraries(neutron_tests.reflection.name_of-cxx20 PRIVATE neutron)
   set_target_properties(
-    tests.reflection.name_of-cxx20
+    neutron_tests.reflection.name_of-cxx20
     PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
   if(NEUTRON_REFLECTION_SUPPORTED)
-    add_executable(tests.reflection.name_of-cxx26
+    add_executable(neutron_tests.reflection.name_of-cxx26
                    ${tests_dir}/ver/reflection/name_of.cpp)
-    target_link_libraries(tests.reflection.name_of-cxx26 PRIVATE neutron)
+    target_link_libraries(neutron_tests.reflection.name_of-cxx26 PRIVATE neutron)
     set_target_properties(
-      tests.reflection.name_of-cxx26
+      neutron_tests.reflection.name_of-cxx26
       PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-    target_compile_options(tests.reflection.name_of-cxx26
+    target_compile_options(neutron_tests.reflection.name_of-cxx26
                            PRIVATE ${NEUTRON_REFLECTION_FLAGS})
 
-    add_custom_target(tests.reflection.name_of.compare
+    add_custom_target(neutron_tests.reflection.name_of.compare
       COMMAND ${CMAKE_COMMAND}
-        -DCXX20=$<TARGET_FILE:tests.reflection.name_of-cxx20>
-        -DCXX26=$<TARGET_FILE:tests.reflection.name_of-cxx26>
+        -DCXX20=$<TARGET_FILE:neutron_tests.reflection.name_of-cxx20>
+        -DCXX26=$<TARGET_FILE:neutron_tests.reflection.name_of-cxx26>
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/compare_reflection_name_of.cmake
-      DEPENDS tests.reflection.name_of-cxx20
-              tests.reflection.name_of-cxx26
+      DEPENDS neutron_tests.reflection.name_of-cxx20
+              neutron_tests.reflection.name_of-cxx26
       USES_TERMINAL)
   endif()
 
@@ -375,14 +369,14 @@ if(BUILD_NEUTRON_TESTING)
       GIT_SHALLOW 1
     )
     FetchContent_MakeAvailable(simdjson)
-    target_link_libraries(tests.reflection.serialize.simdjson PRIVATE simdjson)
+    target_link_libraries(neutron_tests PRIVATE simdjson)
   endif()
 endif()
 
 if(BUILD_NEUTRON_EXAMPLES)
   # Examples are registered as tests too, so ctest checks that they still run.
   exec_dir(${CMAKE_CURRENT_SOURCE_DIR}/examples "examples."
-           ${CMAKE_CURRENT_BINARY_DIR}/examples true false neutron)
+           ${CMAKE_CURRENT_BINARY_DIR} true false neutron)
 endif()
 
 if(BUILD_NEUTRON_BENCHMARK)

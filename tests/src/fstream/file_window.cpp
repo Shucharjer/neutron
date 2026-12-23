@@ -151,7 +151,7 @@ void test_move_transfers_the_file() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_fstream_file_window() {
     test_windows_tile_the_file();
     test_access_maps_one_window_at_a_time();
     test_accessing_the_same_window_keeps_the_mapping();

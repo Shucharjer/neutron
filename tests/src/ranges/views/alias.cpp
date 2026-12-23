@@ -61,7 +61,7 @@ void test_alias_adaptor_iterates_keys() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ranges_views_alias() {
     test_alias_adaptor_iterates_keys();
     return neutron_test::result();
 }

@@ -9,7 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_pop() {
     // Removes the first element.
     static_assert(std::same_as<
                   type_list_pop_first_t<type_list<int, char, double>>,

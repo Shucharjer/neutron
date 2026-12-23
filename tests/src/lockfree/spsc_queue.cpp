@@ -264,7 +264,7 @@ void test_concurrent_non_trivial_values_keep_order() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_lockfree_spsc_queue() {
     test_single_threaded_fifo();
     test_interleaved_push_pop_reuses_blocks();
     test_non_trivial_values_keep_their_content();

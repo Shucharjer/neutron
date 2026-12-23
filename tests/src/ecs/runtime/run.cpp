@@ -54,7 +54,7 @@ void test_run_single_world_with_config_app() {
     config_app::create() | run_worlds<world_desc>();
 }
 
-int main() {
+extern "C++" int test_ecs_runtime_run() {
     test_run_without_worlds();
     test_run_without_worlds_forwards_tuple_config();
     test_run_without_worlds_forwards_raw_config();

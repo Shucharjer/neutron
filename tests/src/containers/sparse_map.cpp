@@ -170,7 +170,7 @@ void test_pmr_initializer_list_with_allocator_arg() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_containers_sparse_map() {
     test_initializer_list_constructs_at_runtime();
     test_pmr_default_constructs_empty();
     test_pmr_allocator_constructors_construct_empty();

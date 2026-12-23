@@ -46,4 +46,4 @@ static_assert(contiguous_limit_of<tag_gpu_comp>() == 4096);
 static_assert(contiguous_limit_of<as_comp>() == 1);
 static_assert(contiguous_limit_of<const as_comp&>() == 1);
 
-int main() { return 0; }
+extern "C++" int test_ecs_concepts_component() { return 0; }

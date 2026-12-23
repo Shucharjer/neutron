@@ -1551,7 +1551,7 @@ void test_int_set_deduplicates_initializer_list() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_containers_flat_hash_map() {
     test_default_map_is_empty();
     test_lookup_in_empty_map_finds_nothing();
     test_maintenance_on_empty_map_is_harmless();

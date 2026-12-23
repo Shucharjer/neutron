@@ -90,8 +90,8 @@ int main() {
   and include no header of neutron but the macro-only
   `neutron/detail/utility/macros.hpp`, before the imports. A test of
   internals, which the module does not export, is listed in `internal_tests`
-  of `CMakeLists.txt` and declares `extern "C++" int main()`: it is compiled as
-  an implementation unit of `neutron`, which imports std.
+  of `CMakeLists.txt`. It is compiled as an implementation unit of `neutron`,
+  which imports std.
 
 ## ECS Quick Start
 
@@ -282,6 +282,33 @@ Useful entry points include:
 - [`<neutron/functional.hpp>`](include/neutron/functional.hpp): low-overhead
   callable and dispatch utilities.
 
+## Command-line options
+
+Include `<neutron/args.hpp>` or import `neutron`. Define each option with its
+prefix, name and value type. Integers use decimal notation. Boolean options
+are flags. String views and the arguments after `--` borrow storage from `argv`.
+
+```cpp
+using count = neutron::option<"-", "n", int>;
+using file = neutron::option<"--", "file", std::string_view>;
+using verbose = neutron::option<"--", "verbose", bool>;
+neutron::options<count, file, verbose> args;
+if (!args.parse(argc, argv)) {
+    args.print_usage(argv[0]);
+    return 1;
+}
+auto path = args.get<file>().value;
+```
+
+Both `--file input` and `--file=input` work. Use `=` when the value itself
+matches an option. Repeated options keep their last value and track their
+occurrences in `count`. A successful parse replaces the previous result.
+Invalid input leaves it unchanged. The parser reports the first invalid
+option with its `argv` index and the reason on `std::cerr`. Pass an output
+stream as the third argument to `parse` to capture diagnostics.
+Use `args.remaining` to read the arguments
+after `--`.
+
 ## Examples
 
 Short, self-contained programs live in [`examples/`](examples). Build them
@@ -297,6 +324,16 @@ cmake -S third_party/neutron -B build/neutron -DBUILD_NEUTRON_TESTING=ON -DNEUTR
 cmake --build build/neutron
 ctest --test-dir build/neutron
 ```
+
+The `neutron_tests` target links the unit tests into one executable. Run
+`neutron_tests --filter ecs.core` to select cases by a substring of their
+dotted path. The compile-failure checks and examples remain separate CTest
+entries.
+
+Only `main.cpp` lives directly under `tests/src`. Each source in a subdirectory
+defines an entry point named after its relative path. For example,
+`args/options.cpp` defines `extern "C++" int test_args_options()` and returns
+`neutron_test::result()`. CMake collects these entries automatically.
 
 To enable benchmarks, add `-DBUILD_NEUTRON_BENCHMARK=ON`. The benchmark build
 uses Google Benchmark through CMake `FetchContent`.

@@ -105,7 +105,7 @@ void test_multiple_producers_publish_each_value_once() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_lockfree_inplace_mpsc_queue() {
     test_single_element_can_be_popped();
     test_multiple_producers_publish_each_value_once();
     return neutron_test::result();

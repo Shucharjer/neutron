@@ -92,7 +92,7 @@ void test_stop_source_request_reaches_the_token() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_stop_token_stop_token() {
     test_never_stop_token_never_stops();
     test_inplace_token_starts_unrequested();
     test_only_the_first_stop_request_succeeds();

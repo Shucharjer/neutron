@@ -16,7 +16,7 @@ using enum stage;
 } // namespace
 
 template <>
-constexpr bool ::neutron::as_component<int> = true;
+inline constexpr bool ::neutron::as_component<int> = true;
 
 namespace {
 
@@ -48,7 +48,7 @@ void test_local_state_persists_across_constructions() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ecs_params_local() {
     test_local_state_persists_across_constructions();
     return neutron_test::result();
 }

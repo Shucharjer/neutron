@@ -87,7 +87,7 @@ void test_traits_list_is_usable_at_runtime() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_reflection_type_traits() {
     test_traits_list_is_usable_at_runtime();
     return neutron_test::result();
 }

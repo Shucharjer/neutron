@@ -8,7 +8,7 @@
 
 /**
  * @file
- * @brief Minimal assertion helpers for the test executables.
+ * @brief Minimal assertion helpers for the test suite.
  *
  * A failed check prints the expression and its location and is counted, but
  * does not stop the test, so one run reports every failure. Each test ends
@@ -20,22 +20,25 @@
  *     require(queue.size() == 1);
  * }
  *
- * int main() {
+ * extern "C++" int test_queue_push() {
  *     test_push();
  *     return neutron_test::result();
  * }
  * ```
  */
 
+extern "C++" {
 namespace neutron_test {
 
 inline std::atomic<int> failures = 0;
+
+void record_failure();
 
 inline bool check(
     bool passed, bool expected, const char* expression,
     const std::source_location& loc) noexcept {
     if (passed != expected) {
-        failures.fetch_add(1, std::memory_order_relaxed);
+        record_failure();
         // `std::cerr` instead of `stderr`, which is a macro that modules do
         // not export.
         std::cerr << loc.file_name() << ':' << loc.line() << ": in "
@@ -52,6 +55,7 @@ inline int result() noexcept {
 }
 
 } // namespace neutron_test
+}
 
 // Variadic, so template arguments with commas need no extra parentheses.
 

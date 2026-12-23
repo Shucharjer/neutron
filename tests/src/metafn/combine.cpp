@@ -11,7 +11,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_combine() {
     // Merges elements that are specializations of the same template.
     static_assert(
         std::same_as<

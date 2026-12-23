@@ -9,6 +9,7 @@
 #endif
 #include "neutron/detail/utility/macros.hpp"
 
+extern "C++" {
 namespace neutron_test {
 
 /**
@@ -54,3 +55,4 @@ private:
 };
 
 } // namespace neutron_test
+}

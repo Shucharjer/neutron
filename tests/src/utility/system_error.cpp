@@ -75,7 +75,7 @@ void test_throw_last_system_error_carries_code_and_message() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_system_error() {
     test_throw_system_error_carries_code_and_message();
     test_last_system_error_reads_the_platform_error();
     test_throw_last_system_error_carries_code_and_message();

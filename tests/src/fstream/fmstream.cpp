@@ -221,7 +221,7 @@ void test_app_and_trunc_together_set_failbit() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_fstream_fmstream() {
     test_bytes_survive_a_round_trip();
     test_written_bytes_read_back_in_the_same_stream();
     test_reading_stops_at_the_written_size();

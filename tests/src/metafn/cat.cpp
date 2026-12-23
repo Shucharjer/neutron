@@ -10,7 +10,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_cat() {
     // Concatenates lists of the same kind in order.
     static_assert(
         std::same_as<

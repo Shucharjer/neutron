@@ -153,4 +153,4 @@ static_assert(!trivially_relocatible<holds_string>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_trivially_relocatible() { return neutron_test::result(); }

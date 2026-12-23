@@ -111,7 +111,7 @@ void test_member_type_matches_declared_type() {
 #endif
 }
 
-int main() {
+extern "C++" int test_reflection_reflection() {
     test_member_count_counts_fields();
     test_get_by_index_and_name_reads_members();
     test_member_names_follow_declaration_order();

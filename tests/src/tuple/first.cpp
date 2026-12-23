@@ -81,7 +81,7 @@ void test_get_first_writes_through() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_tuple_first() {
     test_get_first_refers_to_the_element();
     test_get_first_writes_through();
     return neutron_test::result();

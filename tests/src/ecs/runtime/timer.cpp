@@ -157,7 +157,7 @@ void test_stopping_one_sleep_leaves_the_others() {
     require(records.order[1] == 1);
 }
 
-extern "C++" int main() {
+extern "C++" int test_ecs_runtime_timer() {
     test_a_passed_deadline_completes_inline();
     test_dispatch_defers_a_passed_deadline();
     test_a_sleep_completes_on_the_timer_thread_after_its_deadline();

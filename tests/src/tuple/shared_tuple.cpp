@@ -220,7 +220,7 @@ void test_structured_bindings_refer_to_the_elements() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_tuple_shared_tuple() {
     test_char_elements_are_on_separate_lines();
     test_string_elements_are_on_separate_lines();
     test_constructs_each_element();

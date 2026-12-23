@@ -115,7 +115,7 @@ void test_const_rvalue_owner_is_not_moved_from() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_type_traits_same_cvref() {
     test_lvalue_owners_yield_the_member_itself();
     test_rvalue_owner_moves_the_member_out();
     test_const_rvalue_owner_is_not_moved_from();

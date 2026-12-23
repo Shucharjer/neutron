@@ -15,12 +15,12 @@ using enum stage;
 } // namespace
 
 template <>
-constexpr bool ::neutron::as_component<int> = true;
+inline constexpr bool ::neutron::as_component<int> = true;
 
-void fn() {}
-void qfn(query<with<int>> qry) {}
+static void fn() {}
+static void qfn(query<with<int>>) {}
 
-int main() {
+extern "C++" int test_ecs_compile_time_queries() {
     // Systems with and without queries can share a stage.
     {
         constexpr auto desc = world_desc | add_systems<update, { fn }, { qfn }>;

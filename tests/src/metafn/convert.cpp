@@ -19,7 +19,7 @@ struct double_value {
 template <auto V>
 using int_constant = std::integral_constant<int, V>;
 
-int main() {
+extern "C++" int test_metafn_convert() {
     // Applies a metafunction to every element.
     static_assert(std::same_as<
                   type_list_convert_t<std::add_pointer, type_list<int, char>>,

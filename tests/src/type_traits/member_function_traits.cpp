@@ -204,7 +204,7 @@ void test_static_fn_calls_void_members() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_type_traits_member_function_traits() {
     test_void_fn_calls_mutating_member();
     test_void_fn_calls_const_member_without_mutating();
     test_void_fn_calls_noexcept_members();

@@ -112,4 +112,4 @@ static_assert(!pair<private_kv&>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_pair() { return neutron_test::result(); }

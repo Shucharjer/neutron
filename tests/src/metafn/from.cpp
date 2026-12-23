@@ -15,7 +15,7 @@ using namespace neutron;
 template <auto V>
 using int_constant = std::integral_constant<int, V>;
 
-int main() {
+extern "C++" int test_metafn_from() {
     // Builds a type list from values.
     static_assert(
         std::same_as<

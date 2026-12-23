@@ -66,4 +66,4 @@ static_assert(!tuple_like<std::vector<int>>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_tuple_like() { return neutron_test::result(); }

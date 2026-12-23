@@ -202,7 +202,7 @@ void test_empty_aggregate_needs_no_storage() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_reflection_serialize() {
     test_char_serializes_into_one_byte();
     test_scalars_round_trip();
     test_c_array_round_trips();

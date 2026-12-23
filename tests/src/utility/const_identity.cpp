@@ -198,7 +198,7 @@ void test_works_as_pair_key_in_vector() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_const_identity() {
     test_constructs_from_lvalue_and_rvalue_strings();
     test_lvalue_conversion_copies();
     test_rvalue_conversion_yields_movable_reference();

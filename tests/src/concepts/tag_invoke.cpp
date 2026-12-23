@@ -137,7 +137,7 @@ void test_non_default_constructible_tag_is_usable_directly() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_concepts_tag_invoke() {
     test_cpo_dispatches_on_lvalues();
     test_non_default_constructible_tag_is_usable_directly();
     return neutron_test::result();

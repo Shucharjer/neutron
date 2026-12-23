@@ -104,7 +104,7 @@ void test_unevaluated_call_does_not_copy() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_fake_copy() {
     test_returns_null_pointers();
     test_evaluated_call_copies_its_argument();
     test_evaluated_call_leaves_the_source_intact();

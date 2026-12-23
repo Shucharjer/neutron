@@ -80,4 +80,4 @@ static_assert(category_count<void> == 1);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_value() { return neutron_test::result(); }

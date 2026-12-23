@@ -10,7 +10,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_insert_inplace() {
     // Appends `std::tuple<Ty>` when no matching `std::tuple<...>` is present.
     static_assert(std::same_as<
                   insert_type_list_inplace_t<

@@ -117,7 +117,7 @@ void test_nodes_link_through_next() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_lockfree_node() {
     test_construct_and_destroy_string();
     test_storage_is_reusable();
     test_over_aligned_payload();

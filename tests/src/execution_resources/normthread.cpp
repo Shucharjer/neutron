@@ -5,7 +5,6 @@ import neutron;
     #include <cstdint>
     #include <cstdlib>
     #include <ctime>
-    #include <iostream>
     #include <neutron/execution.hpp>
     #include <neutron/execution_resource.hpp>
 #endif
@@ -32,9 +31,6 @@ void test_sender_completes_on_normthread() {
                         }
                     }
                     return num;
-                }) |
-                then([](std::uint64_t num) {
-                    std::cout << num << '\n';
                 });
 
     auto result = this_thread::sync_wait(std::move(sndr));
@@ -44,7 +40,7 @@ void test_sender_completes_on_normthread() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_execution_resources_normthread() {
     test_sender_completes_on_normthread();
     return neutron_test::result();
 }

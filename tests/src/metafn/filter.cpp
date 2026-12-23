@@ -17,7 +17,7 @@ struct empty {};
 template <auto V>
 struct is_even : std::bool_constant<(V % 2 == 0)> {};
 
-int main() {
+extern "C++" int test_metafn_filter() {
     // Keeps the elements matching a predicate.
     static_assert(
         std::same_as<

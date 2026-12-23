@@ -19,7 +19,7 @@ void test_delegate_binds_stateless_lambda() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_functional_delegate() {
     test_delegate_binds_stateless_lambda();
     return neutron_test::result();
 }

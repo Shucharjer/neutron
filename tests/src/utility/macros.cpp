@@ -32,7 +32,7 @@ void test_attribute_macros_expand() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_macros() {
     test_attribute_macros_expand();
     return neutron_test::result();
 }

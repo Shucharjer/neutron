@@ -1416,7 +1416,7 @@ void test_set_erase_removes_only_erased_keys() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_containers_bytell_hash_map() {
     test_default_constructed_map_is_empty();
     test_lookup_in_empty_map_finds_nothing();
     test_clear_and_shrink_on_empty_map_keep_it_empty();

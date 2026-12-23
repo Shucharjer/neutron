@@ -176,7 +176,7 @@ void test_command_list_records_into_a_command_buffer() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ecs_core_command_buffer() {
     test_apply_runs_recorded_commands();
     test_apply_leaves_the_buffer_empty();
     test_blocks_are_reused_across_frames();

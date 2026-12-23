@@ -359,7 +359,7 @@ void test_self_consuming_stage_runs_as_rvalue() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_utility_pipeline() {
     test_value_pipes_into_closures_left_to_right();
     test_composition_is_associative();
     test_compositions_compose();

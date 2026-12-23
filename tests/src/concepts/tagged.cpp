@@ -72,4 +72,4 @@ static_assert(!list_with_tag<tagged_type_list<tag>&, tag>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_tagged() { return neutron_test::result(); }

@@ -62,4 +62,4 @@ static_assert(std::is_same_v<decltype(fixed_size<int[4]>), const std::size_t>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_fixed_array() { return neutron_test::result(); }

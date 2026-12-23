@@ -19,7 +19,7 @@ namespace {
 using enum stage;
 } // namespace
 
-void noop() {}
+static void noop() {}
 void record_a(command_list) {}
 void record_b(command_list) {}
 void record_c(command_list) {}
@@ -129,7 +129,7 @@ void test_world_state_and_env_allocation() {
     require(allocations.outstanding == 0);
 }
 
-extern "C++" int main() {
+extern "C++" int test_ecs_compile_time_command_pool() {
     test_runtime_count_and_overflow();
     test_world_state_and_env_allocation();
     return neutron_test::result();

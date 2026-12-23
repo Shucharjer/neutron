@@ -210,7 +210,7 @@ void test_over_aligned_slots_are_aligned() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_memory_inplace() {
     test_trivial_storage_is_zeroed_and_copyable();
     test_strings_are_constructed_in_place();
     test_element_lifetime_is_managed_by_the_user();

@@ -98,7 +98,7 @@ void test_string_views_are_iterable() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_make_array() {
     test_elements_are_mutable_at_runtime();
     test_string_views_are_iterable();
     return neutron_test::result();

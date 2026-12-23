@@ -27,4 +27,4 @@ static_assert(std::same_as<
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_memory_rebind_alloc() { return neutron_test::result(); }

@@ -145,7 +145,7 @@ void test_builtin_and_library_values_are_rethrown() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_as_except_ptr() {
     test_exception_ptr_lvalue_is_the_same_object();
     test_exception_ptr_survives_copy_and_move();
     test_error_code_lvalue_becomes_system_error();

@@ -10,7 +10,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_substitute() {
     // Replaces every occurrence of a type.
     static_assert(
         std::same_as<

@@ -536,7 +536,7 @@ void test_raw_deletor_releases_raw_allocation_once() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_memory_object_pool() {
     test_constcapacity_pool_blocks_are_distinct_and_reusable();
     test_constcapacity_pool_reuses_blocks_lifo();
     test_constcapacity_pool_put_null_is_noop();

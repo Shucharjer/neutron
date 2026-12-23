@@ -6,4 +6,4 @@ import neutron;
 
 // No tests yet.
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_memory_uninitialized_move_if_noexcept() { return neutron_test::result(); }

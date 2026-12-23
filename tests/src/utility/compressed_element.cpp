@@ -110,7 +110,7 @@ void test_reference_element_writes_through() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_utility_compressed_element() {
     test_rvalue_value_moves_out_the_string();
     test_reference_element_writes_through();
     return neutron_test::result();

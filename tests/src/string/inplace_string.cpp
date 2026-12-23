@@ -50,7 +50,7 @@ void test_format() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_string_inplace_string() {
     test_assign();
     test_copy_as_bytes();
     test_format();

@@ -34,7 +34,7 @@ void test_every_offset_maps_to_member_at_that_offset() {
 
 #endif
 
-extern "C++" int main() {
+extern "C++" int test_reflection_offset_helper() {
 #if !(defined(ATOM_USES_MODULES) && ATOM_HAS_REFLECTION)
     test_every_offset_maps_to_member_at_that_offset();
 #endif

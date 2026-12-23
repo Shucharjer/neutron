@@ -160,7 +160,7 @@ void test_pmr_swap_exchanges_values() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_memory_unique_storage() {
     test_pmr_default_constructed_is_empty();
     test_pmr_immediately_allocates();
     test_pmr_constructs_value_with_allocator();

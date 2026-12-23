@@ -130,7 +130,7 @@ void test_runtime_combine_of_nothing_is_offset_basis() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_reflection_hash_fn() {
     test_runtime_hash_matches_reference();
     test_runtime_hash_covers_every_byte_value();
     test_runtime_combine_matches_reference();

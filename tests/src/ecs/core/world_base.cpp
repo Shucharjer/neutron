@@ -476,7 +476,7 @@ void test_without_filter_excludes_archetypes() {
     require(sum == 4);
 }
 
-extern "C++" int main() {
+extern "C++" int test_ecs_core_world_base() {
     test_add_components_to_many_entities_keeps_their_values();
     test_without_filter_excludes_archetypes();
     test_add_components_with_values();

@@ -9,7 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_first_last() {
     // First and last element of a list.
     static_assert(
         std::same_as<type_list_first_t<type_list<int, char, double>>, int>);

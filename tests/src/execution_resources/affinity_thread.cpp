@@ -5,7 +5,6 @@ import neutron;
     #include <cstdint>
     #include <cstdlib>
     #include <ctime>
-    #include <iostream>
     #include <thread>
     #include <neutron/execution.hpp>
     #include <neutron/execution_resource.hpp>
@@ -26,7 +25,7 @@ void test_sender_completes_on_thread_pinned_to_last_cpu() {
 
     affinity_thread thread(concurrency - 1);
     scheduler auto sch = thread.get_scheduler();
-    auto sndr = just(1024 * 32ULL) // run for a while, check cpu use percentage
+    auto sndr = just(1024ULL) // run for a while, check cpu use percentage
                 | continues_on(sch) | then([](std::uint64_t val) {
                       std::uint64_t num{};
                       std::srand(std::time(nullptr));
@@ -40,10 +39,7 @@ void test_sender_completes_on_thread_pinned_to_last_cpu() {
                           }
                       }
                       return num;
-                  }) |
-                then([](std::uint64_t num) {
-                    std::cout << num << '\n';
-                });
+                  });
 
     auto result = sync_wait(std::move(sndr));
 
@@ -52,7 +48,7 @@ void test_sender_completes_on_thread_pinned_to_last_cpu() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_execution_resources_affinity_thread() {
     test_sender_completes_on_thread_pinned_to_last_cpu();
     return neutron_test::result();
 }

@@ -164,7 +164,7 @@ void test_closure_with_stored_end_iterator() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_ranges_ranges() {
     test_to_vector_from_map_values();
     test_to_string_from_array();
     test_to_closure_pipes_into_list();

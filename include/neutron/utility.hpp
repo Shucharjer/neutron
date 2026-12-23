@@ -9,6 +9,7 @@
     #include "neutron/detail/utility/compressed_element.hpp"
     #include "neutron/detail/utility/compressed_pair.hpp"
     #include "neutron/detail/utility/const_identity.hpp"
+    #include "neutron/detail/utility/constexpr.hpp"
     #include "neutron/detail/utility/enum_anyof.hpp"
     #include "neutron/detail/utility/fake_copy.hpp"
     #include "neutron/detail/utility/forward_like.hpp"

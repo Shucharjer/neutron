@@ -140,4 +140,4 @@ static_assert(std::same_as<
               bundled_query::component_list,
               bundled_query::cached_querior_type::component_list>);
 
-extern "C++" int main() { return neutron_test::result(); }
+extern "C++" int test_ecs_compile_time_system_traits() { return neutron_test::result(); }

@@ -9,7 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_same() {
     // Detects specializations of the same template.
     static_assert(
         type_list_has_same_template_v<std::tuple<int>, std::tuple<char>>);

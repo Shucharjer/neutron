@@ -98,7 +98,7 @@ void test_shared_tuple_element_is_found() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_tuple_rmcvref_last() {
     test_duplicates_resolve_to_the_last_match();
     test_refers_to_the_last_string();
     test_rvalue_tuple_moves_only_the_last_match();

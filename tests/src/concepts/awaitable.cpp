@@ -287,7 +287,7 @@ void test_await_transform_supplies_the_awaiter() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_concepts_awaitable() {
     test_co_await_resumes_with_awaiter_values();
     test_await_transform_supplies_the_awaiter();
     return neutron_test::result();

@@ -9,7 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_requires() {
     // True only when every element satisfies the predicate.
     static_assert(
         type_list_requires_recurse_v<std::is_integral, type_list<int, char>>);

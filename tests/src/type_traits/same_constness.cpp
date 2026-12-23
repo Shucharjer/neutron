@@ -106,7 +106,7 @@ void test_accessor_reads_const_owner() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_type_traits_same_constness() {
     test_accessor_writes_through_mutable_owner();
     test_accessor_reads_const_owner();
     return neutron_test::result();

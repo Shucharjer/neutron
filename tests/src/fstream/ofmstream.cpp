@@ -266,7 +266,7 @@ void test_move_assignment_closes_the_previous_file() {
 
 } // namespace
 
-extern "C++" int main() {
+extern "C++" int test_fstream_ofmstream() {
     test_out_creates_the_file();
     test_out_truncates_an_existing_file();
     test_long_text_spans_windows();

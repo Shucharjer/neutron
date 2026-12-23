@@ -17,7 +17,7 @@ using enum stage;
 } // namespace
 
 template <>
-constexpr bool ::neutron::as_component<int> = true;
+inline constexpr bool ::neutron::as_component<int> = true;
 
 void noop() {
     //
@@ -31,7 +31,7 @@ void query_int_with_cmds(query<with<int>>, commands cmds) {
     //
 }
 
-extern "C++" int main() {
+extern "C++" int test_ecs_compile_time_query_cache() {
     // A system without queries contributes nothing to the cache.
     {
         constexpr auto desc =

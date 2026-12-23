@@ -8,7 +8,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_differ() {
     // True only when the lists share no element.
     static_assert(type_list_all_differs_from_v<
                   type_list<int, char>, type_list<double, float>>);

@@ -164,7 +164,7 @@ void test_probe_traverses_array() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_iterator_concepts() {
     test_nothrow_overload_is_preferred();
     test_probe_traverses_array();
     return neutron_test::result();

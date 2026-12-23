@@ -75,4 +75,4 @@ static_assert(nonempty<void>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_nonempty() { return neutron_test::result(); }

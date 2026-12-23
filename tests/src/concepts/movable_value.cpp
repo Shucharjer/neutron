@@ -63,4 +63,4 @@ static_assert(!movable_value<void()>);
 
 } // namespace
 
-int main() { return neutron_test::result(); }
+extern "C++" int test_concepts_movable_value() { return neutron_test::result(); }

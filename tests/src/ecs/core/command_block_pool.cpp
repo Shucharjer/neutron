@@ -129,10 +129,7 @@ void failed_allocation() {
 }
 } // namespace
 
-#ifdef ATOM_USES_MODULES
-extern "C++"
-#endif
-    int main() {
+extern "C++" int test_ecs_core_command_block_pool() {
     lifo_and_overflow();
     concurrent_reuse();
     failed_allocation();

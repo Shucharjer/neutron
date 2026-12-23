@@ -127,7 +127,7 @@ void test_concurrent_requests_agree_on_ids() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_identity() {
     test_ids_are_dense_from_zero_in_request_order();
     test_repeated_requests_return_the_same_id();
     test_qualifiers_give_distinct_ids();

@@ -166,7 +166,7 @@ void test_world_clock_advances_when_no_system_is_due() {
     require(runs == 2);
 }
 
-extern "C++" int main() {
+extern "C++" int test_ecs_runtime_stage_sender() {
     test_world_clock_advances_when_no_system_is_due();
     test_a_resident_stage_starts_inline();
     test_only_the_last_world_of_a_group_starts_inline();

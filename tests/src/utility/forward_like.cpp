@@ -101,7 +101,7 @@ void test_rvalue_forwarding_moves() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_forward_like() {
     test_lvalue_forwarding_refers_to_the_argument();
     test_member_of_lvalue_owner_is_copied();
     test_member_of_const_owner_is_copied();

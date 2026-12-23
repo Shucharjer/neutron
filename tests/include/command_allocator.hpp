@@ -6,6 +6,7 @@
     #include <new>
 #endif
 
+extern "C++" {
 namespace neutron_test {
 
 struct command_allocation_state {
@@ -55,3 +56,4 @@ struct command_allocator {
     }
 };
 } // namespace neutron_test
+}

@@ -97,7 +97,7 @@ void test_zero_capacity_string_vector_iterates_nothing() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_containers_inplace_vector() {
     test_non_trivial_element_default_constructs_empty();
     test_zero_capacity_int_vector_iterates_nothing();
     test_zero_capacity_string_vector_iterates_nothing();

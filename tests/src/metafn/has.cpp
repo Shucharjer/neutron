@@ -8,7 +8,7 @@ import neutron;
 
 using namespace neutron;
 
-int main() {
+extern "C++" int test_metafn_has() {
     // Membership of types and values.
     static_assert(type_list_has_v<type_list<int, char, double>, char>);
     static_assert(!type_list_has_v<type_list<int, char, double>, float>);

@@ -128,7 +128,7 @@ void test_values_round_trip_without_truncation() {
 
 } // namespace
 
-int main() {
+extern "C++" int test_utility_packed_uint() {
     test_values_round_trip_without_truncation();
     return neutron_test::result();
 }
