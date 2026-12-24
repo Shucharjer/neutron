@@ -4,6 +4,7 @@
     #include <cstddef>
     #include <ranges>
 #endif
+#include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/ranges/adaptor_closure.hpp"
 #include "neutron/detail/utility/get.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -12,9 +13,8 @@ namespace neutron::ranges::views {
 
 ATOM_EXPORT template <std::ranges::range Rng, std::size_t Index, bool IsConst>
 struct element_iterator {
-    using iterator_type = std::ranges::iterator_t<Rng>;
-    using value_type =
-        std::tuple_element_t<Index, std::ranges::range_value_t<Rng>>;
+    using iterator_type   = std::ranges::iterator_t<Rng>;
+    using value_type      = type_at<Index, std::ranges::range_value_t<Rng>>;
     using difference_type = std::ptrdiff_t;
 
     constexpr element_iterator() = default;
@@ -26,9 +26,9 @@ struct element_iterator {
     [[nodiscard]] constexpr decltype(auto) operator*() noexcept
     requires(!IsConst)
     {
-        if constexpr (gettible<
-                          std::remove_const_t<std::ranges::range_value_t<Rng>>,
-                          Index>) {
+        if constexpr (
+            gettible<
+                std::remove_const_t<std::ranges::range_value_t<Rng>>, Index>) {
             return get<Index>(*iter_);
         } else {
             static_assert(false, "No suitable method to get the value.");
@@ -36,9 +36,9 @@ struct element_iterator {
     }
 
     [[nodiscard]] constexpr decltype(auto) operator*() const noexcept {
-        if constexpr (gettible<
-                          std::remove_const_t<std::ranges::range_value_t<Rng>>,
-                          Index>) {
+        if constexpr (
+            gettible<
+                std::remove_const_t<std::ranges::range_value_t<Rng>>, Index>) {
             return get<Index>(*iter_);
         } else {
             static_assert(false, "No suitable method to get the value.");

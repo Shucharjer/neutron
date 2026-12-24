@@ -5,9 +5,10 @@
     #include <tuple>
     #include <type_traits>
 #endif
-#include "neutron/detail/ecs/concepts/resource.hpp"
 #include "neutron/detail/ecs/compile-time/descriptor.hpp"
+#include "neutron/detail/ecs/concepts/resource.hpp"
 #include "neutron/detail/ecs/core/world_accessor.hpp"
+#include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/tuple/rmcvref_first.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
@@ -59,6 +60,6 @@ struct std::tuple_size<neutron::res<Resources...>> :
 
 template <std::size_t Index, neutron::resource_like... Resources>
 struct std::tuple_element<Index, neutron::res<Resources...>> {
-    using type = std::tuple_element_t<
-        Index, std::tuple<neutron::storage_ref_t<Resources>...>>;
+    using type =
+        type_at<Index, std::tuple<neutron::storage_ref_t<Resources>...>>;
 };

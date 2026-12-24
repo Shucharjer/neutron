@@ -3,6 +3,7 @@
 #ifndef ATOM_USES_MODULES
     #include <array>
     #include <concepts>
+    #include <functional>
     #include <string_view>
     #include <tuple>
     #include <utility>
@@ -53,6 +54,9 @@ extern "C++" int test_reflection_hash() {
         static_assert(same<
                       hash_sequence_t<type_list<char, int>>,
                       std::index_sequence<1, 0>>);
+        static_assert(hash_sequence<type_list<char, int>>::find<char>() == 1);
+        static_assert(hash_sequence<type_list<char, int>>::find<int>() == 0);
+        static_assert(hash_sequence<type_list<char, int>>::find<float>() == 0);
     }
 
     {
@@ -77,11 +81,36 @@ extern "C++" int test_reflection_hash() {
         static_assert(
             same<hash_sequence_t<input, rank>, std::index_sequence<2, 0, 1>>);
         constexpr std::array<hash_t, 3> descending{ 3, 2, 1 };
+        static_assert(same<
+                      hash_list_t<input, rank, std::less<>>,
+                      hash_list_t<input, rank>>);
+        static_assert(same<
+                      hash_list_t<input, rank, std::greater<>>,
+                      std::tuple<int, double, char>>);
+        static_assert(same<
+                      hash_sequence_t<input, rank, std::greater<>>,
+                      std::index_sequence<0, 2, 1>>);
+        static_assert(same<
+                      hash_value_t<input, rank, std::greater<>>,
+                      value_list<hash_t{ 3 }, hash_t{ 2 }, hash_t{ 1 }>>);
         static_assert(
-            make_hash_array<input, rank, hash_greater>() == descending);
+            make_hash_array<input, rank, std::greater<>>() == descending);
         static_assert(
-            make_array_hash<input, rank, hash_greater>() ==
+            make_array_hash<input, rank, std::greater<>>() ==
             hash_combine(descending));
+        using even_first = decltype([](hash_t left, hash_t right) {
+            return (left % 2) < (right % 2);
+        });
+        static_assert(same<
+                      hash_list_t<input, rank, even_first>,
+                      std::tuple<double, int, char>>);
+        static_assert(same<
+                      hash_sequence_t<input, rank, even_first>,
+                      std::index_sequence<1, 2, 0>>);
+        static_assert(
+            same<
+                hash_list_t<type_list<char, int>, rank, std::greater<hash_t>>,
+                type_list<int, char>>);
         constexpr auto collision = [](std::string_view) -> hash_t {
             return 0;
         };

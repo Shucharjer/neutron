@@ -71,8 +71,8 @@ public:
     requires(I < sizeof...(Components))
     ATOM_ATTRS(ATOM_NODISCARD)
     ATOM_CONSTEXPR_SINCE_CXX26 auto chunk(size_type row) const noexcept
-        -> std::span<std::tuple_element_t<I, value_type>> {
-        using value_type = std::tuple_element_t<I, value_type>;
+        -> std::span<type_at<I, value_type>> {
+        using value_type = type_at<I, value_type>;
         if (row >= size()) {
             return {};
         }

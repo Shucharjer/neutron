@@ -9,6 +9,7 @@
     #include <utility>
 #endif
 #include "neutron/detail/memory/rebind_alloc.hpp"
+#include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/utility/macros.hpp"
 #include "neutron/detail/utility/spreader.hpp"
 
@@ -34,7 +35,7 @@ class _allocate_guard_impl<Alloc, std::index_sequence<Is...>, Args...> {
     using _tup_t = std::tuple<Args*...>;
 
     template <std::size_t I>
-    using _elem_t = std::remove_pointer_t<std::tuple_element_t<I, _tup_t>>;
+    using _elem_t = std::remove_pointer_t<type_at<I, _tup_t>>;
 
     template <std::size_t I>
     using _alloc_of_t = _alloc_t<_elem_t<I>>;
@@ -81,13 +82,15 @@ public:
 
     /// @brief Returns the I-th allocation; the guard still owns it.
     template <std::size_t I>
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto get() const& noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto get() const& noexcept {
         return std::get<I>(ptrs_);
     }
 
     /// @brief Takes ownership of the I-th allocation.
     template <std::size_t I>
-    ATOM_ATTRS(ATOM_NODISCARD) constexpr auto get() && noexcept {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr auto get() && noexcept {
         return std::exchange(std::get<I>(ptrs_), nullptr);
     }
 
@@ -106,7 +109,7 @@ struct allocate_guard :
         Args...> {
     using _isequence_t = std::index_sequence_for<Args...>;
     using _impl_t      = internal::_allocate_guard_impl<
-             rebind_alloc_t<Alloc, std::byte>, _isequence_t, Args...>;
+        rebind_alloc_t<Alloc, std::byte>, _isequence_t, Args...>;
 
     using _impl_t::_impl_t;
 };
@@ -147,7 +150,7 @@ struct tuple_size<::neutron::allocate_guard<Alloc, Args...>> {
 
 template <std::size_t I, typename Alloc, typename... Args>
 struct tuple_element<I, ::neutron::allocate_guard<Alloc, Args...>> {
-    using type = std::tuple_element_t<I, std::tuple<Args*...>>;
+    using type = neutron::type_at<I, std::tuple<Args*...>>;
 };
 
 } // namespace std

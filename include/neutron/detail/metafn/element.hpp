@@ -3,6 +3,7 @@
 #ifndef ATOM_BUILDING_MODULE
     #include <cstddef>
 #endif
+#include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
@@ -11,18 +12,13 @@ ATOM_EXPORT template <std::size_t Index, typename TypeList>
 struct type_list_element;
 
 template <
-    template <typename...> typename Template, typename Ty, typename... Args>
-struct type_list_element<0, Template<Ty, Args...>> {
-    using type = Ty;
-};
-template <
-    std::size_t Index, template <typename...> typename Template, typename Ty,
-    typename... Args>
-struct type_list_element<Index, Template<Ty, Args...>> {
-    using type = type_list_element<Index - 1, Template<Args...>>::type;
+    std::size_t Index, typename... Tys,
+    template <typename...> typename Template>
+struct type_list_element<Index, Template<Tys...>> {
+    using type = type_at<Index, Tys...>;
 };
 ATOM_EXPORT template <std::size_t Index, typename TypeList>
-using type_list_element_t = typename type_list_element<Index, TypeList>::type;
+using type_list_element_t = type_list_element<Index, TypeList>::type;
 
 ATOM_EXPORT template <std::size_t Index, typename Ty>
 struct value_list_element;

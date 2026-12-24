@@ -313,8 +313,7 @@ consteval bool _check_world_pair() noexcept {
                         _first_hifreq_stage + (P / _hifreqnum_stages)),
                     static_cast<stage>(
                         _first_hifreq_stage + (P % _hifreqnum_stages))>());
-        }(std::make_index_sequence<
-                   _hifreqnum_stages * _hifreqnum_stages>());
+        }(std::make_index_sequence<_hifreqnum_stages * _hifreqnum_stages>());
     }
 }
 
@@ -363,7 +362,7 @@ consteval bool check_group_conflicts() noexcept {
 
 template <typename Env, std::size_t... Ws>
 auto _descriptors_of(std::index_sequence<Ws...>)
-    -> type_list<typename std::tuple_element_t<Ws, Env>::descriptor_type...>;
+    -> type_list<typename type_at<Ws, Env>::descriptor_type...>;
 
 /// @brief The run_env of each world of `Envs`, in order.
 template <typename... Envs>

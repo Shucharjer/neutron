@@ -7,6 +7,7 @@
     #include <type_traits>
 #endif
 #include "neutron/detail/ecs/utility/systuple.hpp"
+#include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
@@ -22,13 +23,12 @@ public:
     constexpr local(systuple<Stage, Sys, Args...>& tup) noexcept : tup_(tup) {}
 
     template <std::size_t Index>
-    constexpr auto get() & noexcept -> std::tuple_element_t<Index, _tuple_t>& {
+    constexpr auto get() & noexcept -> type_at<Index, Args...>& {
         return std::get<Index>(tup_);
     }
 
     template <std::size_t Index>
-    constexpr auto get() const& noexcept
-        -> const std::tuple_element_t<Index, _tuple_t>& {
+    constexpr auto get() const& noexcept -> const type_at<Index, Args...>& {
         return std::get<Index>(tup_);
     }
 
@@ -47,5 +47,5 @@ struct std::tuple_size<neutron::local<Args...>> :
 
 template <std::size_t Index, typename... Args>
 struct std::tuple_element<Index, neutron::local<Args...>> {
-    using type = std::tuple_element_t<Index, std::tuple<Args&...>>;
+    using type = neutron::type_at<Index, Args...>;
 };

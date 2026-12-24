@@ -8,6 +8,7 @@
     #include <utility>
 #endif
 #include "neutron/detail/lockfree/hardware_destructive_interference_size.hpp"
+#include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/tuple/first.hpp"
 #include "neutron/detail/tuple/last.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -200,7 +201,7 @@ struct tuple_size<neutron::shared_tuple<Tys...>> {
 
 template <std::size_t Index, typename... Tys>
 struct tuple_element<Index, neutron::shared_tuple<Tys...>> {
-    using type = std::tuple_element_t<Index, std::tuple<Tys...>>;
+    using type = neutron::type_at<Index, Tys...>;
 };
 
 } // namespace std

@@ -62,5 +62,6 @@ struct std::tuple_size<::neutron::global<Args...>> :
 
 template <std::size_t Index, typename... Args>
 struct std::tuple_element<Index, neutron::global<Args...>> {
-    using type = tuple_element_t<Index, tuple<neutron::storage_ref_t<Args>...>>;
+    using type =
+        neutron::type_at<Index, tuple<neutron::storage_ref_t<Args>...>>;
 };

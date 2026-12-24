@@ -5,6 +5,7 @@
     #include "neutron/macros.hpp"
 #else
     #include "neutron/detail/metafn/append.hpp"
+    #include "neutron/detail/metafn/at.hpp"
     #include "neutron/detail/metafn/cat.hpp"
     #include "neutron/detail/metafn/combine.hpp"
     #include "neutron/detail/metafn/convert.hpp"

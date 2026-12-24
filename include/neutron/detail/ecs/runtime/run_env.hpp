@@ -182,8 +182,8 @@ struct _run_envs_for_impl<Alloc, type_list<Envs...>, World, Others...> {
     using descriptor_t = std::remove_cvref_t<decltype(World)>;
     using world_t      = basic_world<descriptor_t, Alloc>;
     using env_t        = std::conditional_t<
-               is_individual, run_env_for_individual<world_t>,
-               run_env_for_group<group_id, world_t>>;
+        is_individual, run_env_for_individual<world_t>,
+        run_env_for_group<group_id, world_t>>;
 
     using type =
         _run_envs_for_impl<Alloc, type_list<Envs..., env_t>, Others...>::type;
@@ -320,8 +320,9 @@ struct tuple_size<::neutron::run_env_for_group<GroupId, Worlds...>> {
 };
 
 template <std::size_t Index, std::size_t GroupId, typename... Worlds>
-struct tuple_element<Index, ::neutron::run_env_for_group<GroupId, Worlds...>> :
-    ::neutron::type_list_element<Index, ::neutron::type_list<Worlds...>> {};
+struct tuple_element<Index, ::neutron::run_env_for_group<GroupId, Worlds...>> {
+    using type = ::neutron::type_at<Index, Worlds...>;
+};
 
 template <typename World>
 struct tuple_size<::neutron::run_env_for_individual<World>> :
@@ -338,7 +339,8 @@ struct tuple_size<::neutron::run_envs<Envs...>> {
 };
 
 template <std::size_t Index, typename... Envs>
-struct tuple_element<Index, ::neutron::run_envs<Envs...>> :
-    ::neutron::type_list_element<Index, ::neutron::type_list<Envs...>> {};
+struct tuple_element<Index, ::neutron::run_envs<Envs...>> {
+    using type = neutron::type_at<Index, Envs...>;
+};
 
 } // namespace std

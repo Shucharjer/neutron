@@ -73,11 +73,7 @@ private:
     template <typename Query>
     static consteval bool _any(Query query) {
         return [query]<std::size_t... Is>(std::index_sequence<Is...>) {
-            return (
-                query(
-                    typename std::tuple_element_t<
-                        Is, Env>::descriptor_type{}) ||
-                ...);
+            return (query(typename type_at<Is, Env>::descriptor_type{}) || ...);
         }(std::make_index_sequence<std::tuple_size_v<Env>>{});
     }
 

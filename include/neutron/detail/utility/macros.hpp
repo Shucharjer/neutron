@@ -44,6 +44,14 @@
     #define ATOM_FUNCNAME __PRETTY_FUNCTION__ ///< GCC/Clang function name macro
 #endif
 
+#ifndef ATOM_HAS_BUILTIN
+    #if defined(__has_builtin)
+        #define ATOM_HAS_BUILTIN(x) __has_builtin(x)
+    #else
+        #define ATOM_HAS_BUILTIN(x) 0
+    #endif
+#endif
+
 // Compiler-specific attribute macros
 
 #if defined(__GNUC__) || defined(__clang__)
