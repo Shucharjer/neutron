@@ -9,8 +9,7 @@ import neutron;
 
 using namespace neutron;
 
-extern "C++" int test_metafn_unique() {
-    // Removes duplicates, keeping the first occurrence.
+extern "C++" int test_metafn_dedup() { // Removes duplicates, keeping the first occurrence.
     static_assert(std::same_as<
                   dedup_type_list_t<type_list<int, char, int, double, char>>,
                   type_list<int, char, double>>);
