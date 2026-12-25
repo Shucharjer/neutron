@@ -9,6 +9,7 @@
     #include "neutron/detail/concepts/excluding.hpp"
     #include "neutron/detail/concepts/fixed_array.hpp"
     #include "neutron/detail/concepts/instance_of.hpp"
+    #include "neutron/detail/concepts/list_like.hpp"
     #include "neutron/detail/concepts/map_like.hpp"
     #include "neutron/detail/concepts/movable_value.hpp"
     #include "neutron/detail/concepts/nonempty.hpp"

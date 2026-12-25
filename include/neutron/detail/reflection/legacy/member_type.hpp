@@ -4,7 +4,7 @@
     #include <cstddef>
     #include <tuple>
 #endif
-#include "neutron/detail/metafn/at.hpp"
+#include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/reflection/legacy/concepts.hpp"
 #include "neutron/detail/reflection/legacy/tuple_view.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -18,13 +18,13 @@ template <std::size_t Index, reflectible Ty>
 requires default_reflectible_aggregate<Ty>
 struct member_type_of<Index, Ty> {
     using type = std::remove_const_t<std::remove_pointer_t<
-        type_at<Index, decltype(struct_to_tuple_view<Ty>())>>>;
+        type_list_element_t<Index, decltype(struct_to_tuple_view<Ty>())>>>;
 };
 
 template <std::size_t Index, reflectible Ty>
 requires has_field_traits<Ty>
 struct member_type_of<Index, Ty> {
-    using type = type_at<Index, decltype(Ty::field_traits())>::type;
+    using type = type_list_element_t<Index, decltype(Ty::field_traits())>::type;
 };
 
 ATOM_EXPORT template <std::size_t Index, reflectible Ty>

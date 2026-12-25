@@ -9,6 +9,7 @@
     #include "neutron/detail/metafn/cat.hpp"
     #include "neutron/detail/metafn/combine.hpp"
     #include "neutron/detail/metafn/convert.hpp"
+    #include "neutron/detail/metafn/dedup.hpp"
     #include "neutron/detail/metafn/definition.hpp"
     #include "neutron/detail/metafn/differ.hpp"
     #include "neutron/detail/metafn/element.hpp"
@@ -31,7 +32,6 @@
     #include "neutron/detail/metafn/specific.hpp"
     #include "neutron/detail/metafn/split.hpp"
     #include "neutron/detail/metafn/substitute.hpp"
-    #include "neutron/detail/metafn/unique.hpp"
 #endif
 
 // IWYU pragma: end_exports

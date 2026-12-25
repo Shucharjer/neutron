@@ -10,6 +10,7 @@
 #include "neutron/detail/concepts/allocator.hpp"
 #include "neutron/detail/ecs/core/archetype.hpp"
 #include "neutron/detail/ecs/fwd.hpp"
+#include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
@@ -71,8 +72,8 @@ public:
     requires(I < sizeof...(Components))
     ATOM_ATTRS(ATOM_NODISCARD)
     ATOM_CONSTEXPR_SINCE_CXX26 auto chunk(size_type row) const noexcept
-        -> std::span<type_at<I, value_type>> {
-        using value_type = type_at<I, value_type>;
+        -> std::span<type_list_element_t<I, value_type>> {
+        using value_type = type_list_element_t<I, value_type>;
         if (row >= size()) {
             return {};
         }

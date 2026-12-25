@@ -60,6 +60,5 @@ struct std::tuple_size<neutron::res<Resources...>> :
 
 template <std::size_t Index, neutron::resource_like... Resources>
 struct std::tuple_element<Index, neutron::res<Resources...>> {
-    using type =
-        type_at<Index, std::tuple<neutron::storage_ref_t<Resources>...>>;
+    using type = neutron::type_at<Index, neutron::storage_ref_t<Resources>...>;
 };

@@ -160,6 +160,16 @@ private:
         states_;
 };
 
+template <std::size_t I, std::size_t GroupId, typename... Worlds>
+struct type_list_element<I, run_env_for_group<GroupId, Worlds...>> {
+    using type = type_at<I, Worlds...>;
+};
+
+template <std::size_t GroupId, typename... Worlds>
+struct type_list_size<run_env_for_group<GroupId, Worlds...>> {
+    static constexpr std::size_t value = sizeof...(Worlds);
+};
+
 ATOM_EXPORT template <typename World>
 class alignas(hdi_size) run_env_for_individual :
     public internal::_single_world_env<World, individual_t> {
