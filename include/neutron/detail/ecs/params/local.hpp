@@ -47,5 +47,5 @@ struct std::tuple_size<neutron::local<Args...>> :
 
 template <std::size_t Index, typename... Args>
 struct std::tuple_element<Index, neutron::local<Args...>> {
-    using type = neutron::type_at<Index, Args...>;
+    using type = neutron::type_at<Index, Args...>&;
 };

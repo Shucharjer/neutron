@@ -35,7 +35,7 @@ class _allocate_guard_impl<Alloc, std::index_sequence<Is...>, Args...> {
     using _tup_t = std::tuple<Args*...>;
 
     template <std::size_t I>
-    using _elem_t = std::remove_pointer_t<type_at<I, _tup_t>>;
+    using _elem_t = type_at<I, Args...>;
 
     template <std::size_t I>
     using _alloc_of_t = _alloc_t<_elem_t<I>>;
@@ -150,7 +150,7 @@ struct tuple_size<::neutron::allocate_guard<Alloc, Args...>> {
 
 template <std::size_t I, typename Alloc, typename... Args>
 struct tuple_element<I, ::neutron::allocate_guard<Alloc, Args...>> {
-    using type = neutron::type_at<I, std::tuple<Args*...>>;
+    using type = neutron::type_at<I, Args*...>;
 };
 
 } // namespace std

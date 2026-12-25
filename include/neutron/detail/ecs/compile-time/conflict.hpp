@@ -362,17 +362,17 @@ consteval bool check_group_conflicts() noexcept {
 
 template <typename Env, std::size_t... Ws>
 auto _descriptors_of(std::index_sequence<Ws...>)
-    -> type_list<typename type_at<Ws, Env>::descriptor_type...>;
+    -> type_list<typename type_list_element_t<Ws, Env>::descriptor_type...>;
 
 /// @brief The run_env of each world of `Envs`, in order.
 template <typename... Envs>
 consteval auto _env_of_worlds() noexcept {
-    std::array<std::size_t, (std::size_t{ 0 } + ... + std::tuple_size_v<Envs>)>
+    std::array<std::size_t, (std::size_t{ 0 } + ... + type_list_size_v<Envs>)>
         result{};
     std::size_t world = 0;
     std::size_t env   = 0;
-    ((std::fill_n(result.begin() + world, std::tuple_size_v<Envs>, env),
-      world += std::tuple_size_v<Envs>, ++env),
+    ((std::fill_n(result.begin() + world, type_list_size_v<Envs>, env),
+      world += type_list_size_v<Envs>, ++env),
      ...);
     return result;
 }
@@ -386,7 +386,7 @@ consteval bool check_env_conflicts() noexcept {
     using descs = type_list_cat_t<
         type_list<>,
         decltype(_descriptors_of<Envs>(
-            std::make_index_sequence<std::tuple_size_v<Envs>>()))...>;
+            std::make_index_sequence<type_list_size_v<Envs>>()))...>;
     return _check_worlds<
         Overlap, systems_of_worlds_in_different_run_envs_access_the_same_global,
         _env_of_worlds<Envs...>()>(descs{});

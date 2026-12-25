@@ -21,6 +21,8 @@
 #include "neutron/detail/ecs/runtime/run_env.hpp"
 #include "neutron/detail/ecs/runtime/timer.hpp"
 #include "neutron/detail/execution/core.hpp" // IWYU pragma: keep
+#include "neutron/detail/metafn/element.hpp"
+#include "neutron/detail/metafn/size.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
@@ -73,8 +75,11 @@ private:
     template <typename Query>
     static consteval bool _any(Query query) {
         return [query]<std::size_t... Is>(std::index_sequence<Is...>) {
-            return (query(typename type_at<Is, Env>::descriptor_type{}) || ...);
-        }(std::make_index_sequence<std::tuple_size_v<Env>>{});
+            return (
+                query(
+                    typename type_list_element_t<Is, Env>::descriptor_type{}) ||
+                ...);
+        }(std::make_index_sequence<type_list_size_v<Env>>{});
     }
 
 public:

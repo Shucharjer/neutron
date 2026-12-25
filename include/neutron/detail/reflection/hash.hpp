@@ -10,9 +10,9 @@
     #include <type_traits>
     #include <utility>
 #endif
+#include "neutron/detail/metafn/dedup.hpp"
 #include "neutron/detail/metafn/definition.hpp"
 #include "neutron/detail/metafn/element.hpp"
-#include "neutron/detail/metafn/unique.hpp"
 #include "neutron/detail/reflection/hash_t.hpp"
 #include "neutron/detail/reflection/refl.hpp"
 #include "neutron/detail/utility/immediately.hpp"
@@ -99,7 +99,7 @@ struct sorted<
 ATOM_EXPORT template <
     typename TypeList, auto Hasher = internal::hash,
     typename Compare = std::less<>>
-requires std::same_as<unique_type_list_t<TypeList>, TypeList>
+requires std::same_as<dedup_type_list_t<TypeList>, TypeList>
 struct hash_list;
 
 template <

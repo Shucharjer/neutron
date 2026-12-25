@@ -18,9 +18,9 @@
 #include "neutron/detail/ecs/params/construct.hpp"
 #include "neutron/detail/metafn/cat.hpp"
 #include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/dedup.hpp"
 #include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/metafn/rebind.hpp"
-#include "neutron/detail/metafn/unique.hpp"
 #include "neutron/detail/reflection/refl.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
@@ -188,7 +188,7 @@ private:
 template <stage Stage, auto Sys, typename Alloc>
 struct construct_from_world_t<Stage, Sys, basic_meta_accessor<Alloc>> {
     template <typename... Queries>
-    using _components = unique_type_list_t<type_list_convert_t<
+    using _components = dedup_type_list_t<type_list_convert_t<
         std::remove_cvref,
         type_list_cat_t<typename param_spec<Queries>::may_with_comps...>>>;
 

@@ -18,10 +18,10 @@
 #include "neutron/detail/ecs/core/world_base.hpp"
 #include "neutron/detail/memory/rebind_alloc.hpp"
 #include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/dedup.hpp"
 #include "neutron/detail/metafn/export.hpp"
 #include "neutron/detail/metafn/rebind.hpp"
 #include "neutron/detail/metafn/size.hpp"
-#include "neutron/detail/metafn/unique.hpp"
 #include "neutron/detail/tuple/shared_tuple.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
@@ -74,8 +74,8 @@ private:
 
     /// @brief One cached querior per distinct query requested by a system.
     using queriors_type = type_list_convert_t<
-        _to_querior, unique_type_list_t<query_cache_of<descriptor_type>>>;
-    using resources_type = unique_type_list_t<type_list_convert_t<
+        _to_querior, dedup_type_list_t<query_cache_of<descriptor_type>>>;
+    using resources_type = dedup_type_list_t<type_list_convert_t<
         std::remove_cvref,
         type_list_export_as_t<
             res, collect_params_of<descriptor_type, res, false>>>>;

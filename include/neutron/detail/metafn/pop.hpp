@@ -12,6 +12,6 @@ struct type_list_pop_first<Template<Ty, Others...>> {
     using type = Template<Others...>;
 };
 ATOM_EXPORT template <typename TypeList>
-using type_list_pop_first_t = typename type_list_pop_first<TypeList>::type;
+using type_list_pop_first_t = type_list_pop_first<TypeList>::type;
 
 } // namespace neutron

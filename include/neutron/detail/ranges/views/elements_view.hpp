@@ -3,6 +3,8 @@
 #ifndef ATOM_BUILDING_MODULE
     #include <cstddef>
     #include <ranges>
+    #include <tuple>
+    #include <utility>
 #endif
 #include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/ranges/adaptor_closure.hpp"
@@ -11,10 +13,33 @@
 
 namespace neutron::ranges::views {
 
+namespace _detail {
+
+template <typename Ty>
+struct element_type {
+    template <std::size_t Index>
+    using at = std::tuple_element_t<Index, Ty>;
+};
+
+template <typename... Tys>
+struct element_type<std::tuple<Tys...>> {
+    template <std::size_t Index>
+    using at = type_at<Index, Tys...>;
+};
+
+template <typename First, typename Second>
+struct element_type<std::pair<First, Second>> {
+    template <std::size_t Index>
+    using at = type_at<Index, First, Second>;
+};
+
+} // namespace _detail
+
 ATOM_EXPORT template <std::ranges::range Rng, std::size_t Index, bool IsConst>
 struct element_iterator {
     using iterator_type   = std::ranges::iterator_t<Rng>;
-    using value_type      = type_at<Index, std::ranges::range_value_t<Rng>>;
+    using value_type      = typename _detail::element_type<
+        std::ranges::range_value_t<Rng>>::template at<Index>;
     using difference_type = std::ptrdiff_t;
 
     constexpr element_iterator() = default;

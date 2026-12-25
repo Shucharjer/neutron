@@ -13,8 +13,17 @@ namespace neutron {
 ATOM_EXPORT template <std::size_t Index, typename... Args>
 using type_at = Args...[Index];
 #elif ATOM_HAS_BUILTIN(__type_pack_element)
+    #ifdef __clang__
 ATOM_EXPORT template <std::size_t Index, typename... Args>
 using type_at = __type_pack_element<Index, Args...>;
+    #else
+template <std::size_t Index, typename... Args>
+struct _type_at_impl {
+    using type = __type_pack_element<Index, Args...>;
+};
+ATOM_EXPORT template <std::size_t Index, typename... Args>
+using type_at = _type_at_impl<Index, Args...>::type;
+    #endif
 #else
 template <std::size_t Position, bool Selected, typename Ty>
 struct _type_at_candidate {};
