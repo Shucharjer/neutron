@@ -85,11 +85,18 @@ struct sorted<
         name_of<Types>())... };
     static constexpr permutation<sizeof...(Types)> mapping{ hashes, Compare{} };
 
-    using type     = List<type_at<mapping.order[Indices], Types...>...>;
-    using values   = value_list<hashes[mapping.order[Indices]]...>;
+    template <std::size_t Index>
+    using sorted_type = type_at<mapping.order[Index], Types...>;
+
+    template <std::size_t Index>
+    static constexpr hash_type sorted_hash = hashes[mapping.order[Index]];
+
+public:
+    using type     = List<sorted_type<Indices>...>;
+    using values   = value_list<sorted_hash<Indices>...>;
     using sequence = std::index_sequence<mapping.inverse[Indices]...>;
     static constexpr std::array<hash_type, sizeof...(Types)> array{
-        hashes[mapping.order[Indices]]...
+        sorted_hash<Indices>...
     };
 };
 
