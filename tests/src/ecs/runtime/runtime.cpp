@@ -290,6 +290,7 @@ void test_a_failure_stops_every_loop_and_is_rethrown() {
     payload hooks;
     auto rt     = make_runtime<failing, other>(pool, &hooks);
     bool thrown = false;
+    run_done    = false;
 
     try {
         rt.run();

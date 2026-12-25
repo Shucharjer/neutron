@@ -86,7 +86,8 @@ struct sorted<
     static constexpr permutation<sizeof...(Types)> mapping{ hashes, Compare{} };
 
     template <std::size_t Index>
-    using sorted_type = type_at<mapping.order[Index], Types...>;
+    using sorted_type =
+        type_list_element_t<mapping.order[Index], List<Types...>>;
 
     template <std::size_t Index>
     static constexpr hash_type sorted_hash = hashes[mapping.order[Index]];
