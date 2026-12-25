@@ -62,6 +62,7 @@ extern "C++" int test_reflection_hash() {
     {
         using empty = type_list<>;
         static_assert(same<hash_list_t<empty>, empty>);
+        static_assert(same<hash_value_t<empty>, value_list<>>);
         static_assert(same<hash_sequence_t<empty>, std::index_sequence<>>);
         static_assert(make_hash_array<empty>().empty());
         static_assert(
@@ -78,6 +79,9 @@ extern "C++" int test_reflection_hash() {
         using input = std::tuple<int, char, double>;
         static_assert(
             same<hash_list_t<input, rank>, std::tuple<char, double, int>>);
+        static_assert(same<
+                      hash_value_t<input, rank>,
+                      value_list<hash_t{ 1 }, hash_t{ 2 }, hash_t{ 3 }>>);
         static_assert(
             same<hash_sequence_t<input, rank>, std::index_sequence<2, 0, 1>>);
         constexpr std::array<hash_t, 3> descending{ 3, 2, 1 };
