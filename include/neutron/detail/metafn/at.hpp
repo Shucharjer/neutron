@@ -9,7 +9,10 @@
 namespace neutron {
 
 #if ATOM_HAS_CXX26 && defined(__cpp_pack_indexing) &&                          \
-    __cpp_pack_indexing >= 202311L
+    __cpp_pack_indexing >= 202311L &&                                          \
+    (defined(__GNUC__) && !defined(__clang__) &&                               \
+     ((__GNUC__ * 10000 + __GNUC_MINOR__ * 100 + __GNUC_PATCHLEVEL__) >=       \
+      150300))
 ATOM_EXPORT template <std::size_t Index, typename... Args>
 using type_at = Args...[Index];
 #elif ATOM_HAS_BUILTIN(__type_pack_element)
