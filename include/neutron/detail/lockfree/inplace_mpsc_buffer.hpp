@@ -1,8 +1,10 @@
 #pragma once
-#include <algorithm>
-#include <atomic>
-#include <cstddef>
-#include "hardware_destructive_interference_size.hpp"
+#ifndef ATOM_BUILDING_MODULE
+    #include <algorithm>
+    #include <atomic>
+    #include <cstddef>
+#endif
+#include "neutron/detail/lockfree/hardware_destructive_interference_size.hpp"
 #include "neutron/detail/parallel/cpu_relax.hpp"
 
 namespace neutron {
