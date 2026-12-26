@@ -1,6 +1,8 @@
 // IWYU pragma: private
 #pragma once
 
+// NOLINTBEGIN(cppcoreguidelines-macro-usage)
+
 // Only macros: the headers of neutron include this one in every mode,
 // including the importers of the `neutron` module, which must not see any
 // declaration of the standard library before `import std;`.
@@ -28,14 +30,6 @@
     #define ATOM_EXPORT
 #endif
 
-// Feature-detection fallbacks for non-clang compilers
-#ifndef __has_feature
-    #define __has_feature(x) 0
-#endif
-#ifndef __has_builtin
-    #define __has_builtin(x) 0
-#endif
-
 // Compiler-specific function name macros
 
 #ifdef _MSC_VER
@@ -52,68 +46,42 @@
     #endif
 #endif
 
-// Compiler-specific attribute macros
-
-#if defined(__GNUC__) || defined(__clang__)
-    #define ATOM_ALLOCATOR                                                     \
-        __attribute__((malloc)) ///< Returns allocated memory (GCC/Clang)
-    #define ATOM_NOVTABLE       ///< Empty for GCC/Clang
-#elif defined(_MSC_VER)
-    #define ATOM_ALLOCATOR                                                     \
-        __declspec(allocator) ///< Function returns allocated memory (MSVC)
-    #define ATOM_NOVTABLE __declspec(novtable) ///< No vtable generation (MSVC)
-#else
-    #define ATOM_ALLOCATOR                     ///< Fallback allocator
-    #define ATOM_NOVTABLE                      ///< Fallback novtable
+#ifndef ATOM_HAS_FEATURE
+    #ifndef __has_feature
+        #define ATOM_HAS_FEATURE(x) 0
+    #else
+        #define ATOM_HAS_FEATURE(x) __has_feature(x)
+    #endif
 #endif
 
-#ifdef _MSC_VER
-    #define ATOM_NO_UNIQUE_ADDR [[msvc::no_unique_address]]
-    /// MSVC only applies the empty base optimization to the first base by
-    /// default.
-    #define ATOM_EMPTY_BASES __declspec(empty_bases)
-#else
-    #define ATOM_NO_UNIQUE_ADDR [[no_unique_address]]
-    #define ATOM_EMPTY_BASES
+#ifndef ATOM_NO_UNIQUE_ADDR
+    #ifdef _MSC_VER
+        #define ATOM_NO_UNIQUE_ADDR [[msvc::no_unique_address]]
+    #else
+        #define ATOM_NO_UNIQUE_ADDR [[no_unique_address]]
+    #endif
 #endif
 
-// Debug/Release configuration
-
-#if !defined(NDEBUG) || defined(DEBUG) || defined(_DEBUG)
-    #define ATOM_DEBUG_MODE true
-    #define ATOM_RELEASE_INLINE ///< No forced inlining in debug
-    #define ATOM_DEBUG_SHOW_FUNC                                               \
-        constexpr std::string_view _this_func =                                \
-            ATOM_FUNCNAME; ///< Store function name
-#else
-    #define ATOM_DEBUG_MODE false
-    #define ATOM_RELEASE_INLINE ATOM_ALWAYS_INLINE ///< Force inline in release
-    #define ATOM_DEBUG_SHOW_FUNC                   ///< Empty in release
-#endif
-
-#if defined(__i386__) || defined(__x86_64__)
-    #define ATOM_VECTORIZABLE true
-#else
-    #define ATOM_VECTORIZABLE false
+#ifndef ATOM_EMPTY_BASES
+    #ifdef _MSC_VER
+        #define ATOM_EMPTY_BASES __declspec(empty_bases)
+    #else
+        #define ATOM_EMPTY_BASES
+    #endif
 #endif
 
 // C++ standard version detection
 
-#if defined(_HAS_CXX17) && !defined(ATOM_HAS_CXX17)
-    #define ATOM_HAS_CXX17 _HAS_CXX17             ///< C++17 supported
-    #if defined(_HAS_CXX20) && !defined(ATOM_HAS_CXX20)
-        #define ATOM_HAS_CXX20 _HAS_CXX20         ///< C++20 supported
-        #if defined(_HAS_CXX23) && !defined(ATOM_HAS_CXX23)
-            #define ATOM_HAS_CXX23 _HAS_CXX23     ///< C++23 supported
-            #if defined(_HAS_CXX26) && !defined(ATOM_HAS_CXX26)
-                #define ATOM_HAS_CXX26 _HAS_CXX26 ///< C++26 supported
-            #endif
-        #endif
+#ifndef ATOM_MSVC_HAS_CXX
+    #ifdef _MSC_VER
+        #define ATOM_MSVC_HAS_CXX(version) _HAS_CXX##version
+    #else
+        #define ATOM_MSVC_HAS_CXX(version) 0
     #endif
 #endif
 
 #ifndef ATOM_HAS_CXX20
-    #if __cplusplus > 201703L
+    #if __cplusplus > 201703L || ATOM_MSVC_HAS_CXX(20)
         #define ATOM_HAS_CXX20 1 ///< C++20 supported
     #else
         #error "this library is based on c++20"
@@ -121,7 +89,7 @@
 #endif
 
 #ifndef ATOM_HAS_CXX23
-    #if ATOM_HAS_CXX20 && __cplusplus > 202002L
+    #if (ATOM_HAS_CXX20 && __cplusplus > 202002L) || ATOM_MSVC_HAS_CXX(23)
         #define ATOM_HAS_CXX23 1 ///< C++23 supported
     #else
         #define ATOM_HAS_CXX23 0 ///< C++23 not supported
@@ -129,7 +97,7 @@
 #endif
 
 #ifndef ATOM_HAS_CXX26
-    #if ATOM_HAS_CXX23 && __cplusplus > 202302L
+    #if (ATOM_HAS_CXX23 && __cplusplus > 202302L) || ATOM_MSVC_HAS_CXX(26)
         #define ATOM_HAS_CXX26 1 ///< C++26 supported
     #else
         #define ATOM_HAS_CXX26 0 ///< C++26 not supported
@@ -173,7 +141,11 @@
 
 // [[nodiscard]] attribute support
 #ifndef ATOM_NODISCARD
-    #define ATOM_NODISCARD nodiscard
+    #if defined(__has_cpp_attribute) && __has_cpp_attribute(nodiscard)
+        #define ATOM_NODISCARD nodiscard
+    #else
+        #define ATOM_NODISCARD
+    #endif
 #endif
 
 #ifndef ATOM_HAS_INDETERMINATE
@@ -186,7 +158,11 @@
 #endif
 
 #ifndef ATOM_NORETURN
-    #define ATOM_NORETURN [[noreturn]]
+    #if defined(__has_cpp_attribute) && __has_cpp_attribute(noreturn)
+        #define ATOM_NORETURN [[noreturn]]
+    #else
+        #define ATOM_NORETURN
+    #endif
 #endif
 
 #ifndef ATOM_INDETERMINATE
@@ -214,12 +190,12 @@
 #endif
 
 #ifndef ATOM_HAS_REFLECTION
-    // The compiler feature alone is not enough: a reflection-enabled compiler
-    // may be paired with a standard library that does not ship <meta> (e.g.
-    // clang-p2996 with libstdc++).
+    // The compiler feature alone is not enough: a reflection-enabled
+    // compiler may be paired with a standard library that does not ship
+    // <meta> (e.g. clang-p2996 with libstdc++).
     #if (                                                                      \
         (defined(__cpp_lib_reflection) && __cpp_lib_reflection >= 202506L) ||  \
-        (__has_feature(reflection) && __cplusplus > 202302L)) &&               \
+        (ATOM_HAS_FEATURE(reflection) && __cplusplus > 202302L)) &&            \
         __has_include(<meta>)
         #define ATOM_HAS_REFLECTION 1
     #else
@@ -256,6 +232,12 @@
     #else
         #define ATOM_RESTRICT
     #endif
+#endif
+
+#if defined(NDEBUG)
+    #define ATOM_DEBUG_MODE 0
+#else
+    #define ATOM_DEBUG_MODE 1
 #endif
 
 #ifndef ATOM_ASSUME
@@ -328,3 +310,5 @@
 // NOLINTNEXTLINE
     #define ATOM_LITERAL(text) /* clang-format off */ text /* clang-format on */
 #endif
+
+// NOLINTEND(cppcoreguidelines-macro-usage)
