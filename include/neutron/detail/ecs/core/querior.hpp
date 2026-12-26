@@ -106,6 +106,8 @@ struct changed {
     constexpr bool fetch(const auto& archetype) { return true; }
 };
 
+/*! @cond TURN_OFF_DOXYGEN */
+
 template <typename Ty>
 struct _is_with_like {
     constexpr static auto value = is_specific_type_list_v<with, Ty> ||
@@ -169,6 +171,8 @@ struct query_traits {
 
 } // namespace internal
 
+/*! @endcond */
+
 namespace _basic_querior {
 
 template <std_simple_allocator Alloc, typename... Filters>
@@ -196,14 +200,14 @@ struct _basic_querior_base {
         std::bool_constant<_query_filter::_has_fetch<
             Filter, _allocator_t<std::byte>, _archetype_t>> {};
 
-    using traits = internal::query_traits<Filters...>;
-    using filters_type = typename traits::filters_type;
-    using component_list = typename traits::component_list;
+    using traits            = internal::query_traits<Filters...>;
+    using filters_type      = traits::filters_type;
+    using component_list    = traits::component_list;
     using initable_filters  = type_list_filter_t<_has_init, filters_type>;
     using fetchable_filters = type_list_filter_t<_has_fetch, filters_type>;
-    using nempty_comp_list  = typename traits::nempty_comp_list;
-    using rnempty_comp_list = typename traits::rnempty_comp_list;
-    using slice_t           = typename traits::slice_t;
+    using nempty_comp_list  = traits::nempty_comp_list;
+    using rnempty_comp_list = traits::rnempty_comp_list;
+    using slice_t           = traits::slice_t;
     using allocator_type    = _allocator_t<slice_t>;
     using value_type        = slice_t;
 
@@ -220,7 +224,8 @@ struct _basic_querior_base {
     }
 
     template <typename... Flt>
-    ATOM_ATTRS(ATOM_NODISCARD) static bool fetch(
+    ATOM_ATTRS(ATOM_NODISCARD)
+    static bool fetch(
         type_list<Flt...>, const _archetype_t& archetype,
         entity_t entity) noexcept {
         return (Flt{}.fetch(archetype, entity) && ...);
@@ -288,8 +293,8 @@ public:
         version_ = ver;
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) auto slices() const noexcept
-        -> std::span<const typename _base::slice_t> {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    auto slices() const noexcept -> std::span<const typename _base::slice_t> {
         return _base::slices;
     }
 
@@ -321,8 +326,8 @@ public:
         this->make(archetypes);
     }
 
-    ATOM_ATTRS(ATOM_NODISCARD) auto slices() const noexcept
-        -> std::span<const typename _base::slice_t> {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    auto slices() const noexcept -> std::span<const typename _base::slice_t> {
         return _base::slices;
     }
 
@@ -336,6 +341,8 @@ public:
 ATOM_EXPORT template <std_simple_allocator Alloc, typename... Filters>
 using basic_querior = _basic_querior::basic_querior<Alloc, false, Filters...>;
 
+/*! @cond TURN_OFF_DOXYGEN */
+
 namespace internal {
 template <typename Query>
 struct is_querior : std::false_type {};
@@ -344,5 +351,7 @@ struct is_querior<
     _basic_querior::basic_querior<Alloc, AutoConstruct, Filters...>> :
     std::true_type {};
 } // namespace internal
+
+/*! @endcond */
 
 } // namespace neutron

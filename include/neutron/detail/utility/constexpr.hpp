@@ -12,6 +12,8 @@
 
 namespace neutron {
 
+/*! @cond TURN_OFF_DOXYGEN */
+
 namespace internal {
 
 template <auto Expr, typename ExprTy = decltype(Expr)>

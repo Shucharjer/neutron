@@ -12,6 +12,8 @@
 
 namespace neutron {
 
+/*! @cond TURN_OFF_DOXYGEN */
+
 namespace _metafn_select {
 
 template <typename>
@@ -37,6 +39,8 @@ consteval auto unique_indices(std::size_t prefix = 0) {
 }
 
 } // namespace _metafn_select
+
+/*! @endcond */
 
 ATOM_EXPORT template <typename TypeList>
 struct dedup_type_list;

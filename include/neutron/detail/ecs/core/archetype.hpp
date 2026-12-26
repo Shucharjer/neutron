@@ -56,6 +56,8 @@ struct add_components_t {};
 ATOM_EXPORT template <component... Comp>
 struct remove_components_t {};
 
+/*! @cond TURN_OFF_DOXYGEN */
+
 namespace _archetype {
 
 inline constexpr std::size_t _initial_capacity = 64U;
@@ -91,6 +93,8 @@ inline ATOM_CONSTEXPR_SINCE_CXX26
 }
 
 } // namespace _archetype
+
+/*! @endcond */
 
 /**
  * @brief Represents a homogeneous collection of entities sharing the same set

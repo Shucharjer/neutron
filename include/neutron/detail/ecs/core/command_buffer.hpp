@@ -27,11 +27,9 @@
 
 namespace neutron {
 
-// The code is not fully tested yet, it's useful currently.
-// This version may be a little faster than std::function version.
-// From one hand, we hold the pointers of memory blocks, which means it will
-// spend less when vector relocating its elements.
-// From another hand, we do not use virtual function.
+// We do not use virtual function.
+
+/*! @cond TURN_OFF_DOXYGEN */
 
 namespace _command {
 
@@ -312,6 +310,8 @@ private:
 };
 
 } // namespace _command
+
+/*! @endcond */
 
 ATOM_EXPORT inline constexpr std::size_t command_block_size =
     4UL * 1024UL * 1024UL;
