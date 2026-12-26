@@ -6,7 +6,6 @@
 #else
     #include "neutron/detail/algorithm/branchless_lower_bound.hpp"
     #include "neutron/detail/algorithm/inplace_merge.hpp"
-    #include "neutron/detail/algorithm/minmax.hpp"
 #endif
 
 // IWYU pragma: end_exports
