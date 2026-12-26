@@ -1,0 +1,27 @@
+if(MSVC)
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.29 AND CMAKE_LINKER_LLD)
+    set(CMAKE_LINKER_TYPE LLD)
+  endif()
+  return()
+endif()
+
+if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+  return()
+endif()
+
+include(CheckLinkerFlag)
+check_linker_flag(CXX "-fuse-ld=lld" NEUTRON_HAS_LLD)
+if(NEUTRON_HAS_LLD)
+  add_link_options(-fuse-ld=lld)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+       AND CMAKE_CXX_FLAGS MATCHES "-stdlib=libc\\+\\+" AND NOT CMAKE_CROSSCOMPILING)
+  execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -print-file-name=libc++.so
+                  OUTPUT_VARIABLE libcxx OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(IS_ABSOLUTE "${libcxx}" AND EXISTS "${libcxx}")
+    get_filename_component(libcxx_dir "${libcxx}" DIRECTORY)
+    check_linker_flag(CXX "-fuse-ld=lld;-L${libcxx_dir}" NEUTRON_HAS_LLD_LIBCXX)
+    if(NEUTRON_HAS_LLD_LIBCXX)
+      add_link_options(-fuse-ld=lld "-L${libcxx_dir}")
+    endif()
+  endif()
+endif()

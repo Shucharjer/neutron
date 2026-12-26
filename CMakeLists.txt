@@ -279,6 +279,11 @@ if(NEUTRON_BUILD_MODULE)
                CXX_SCAN_FOR_MODULES ON)
 endif()
 
+if(PROJECT_IS_TOP_LEVEL AND NOT DEFINED CMAKE_LINKER_TYPE AND
+   NOT "${CMAKE_CXX_FLAGS} ${CMAKE_EXE_LINKER_FLAGS}" MATCHES "(-fuse-ld=|--ld-path=)")
+  include(auto_lld)
+endif()
+
 include(exec)
 
 if(BUILD_NEUTRON_TESTING)
