@@ -19,7 +19,7 @@ struct Velocity {
 
 using query_t           = query<with<Position&, const Velocity&>>;
 using querior_t         = query_t::manual_querior_type;
-using benchmark_slice_t = query_t::slice_t;
+using benchmark_slice_t = slice<Position, Velocity>;
 using benchmark_view_t  = query_t::view_t;
 
 struct query_result {
