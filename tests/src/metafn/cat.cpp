@@ -39,5 +39,20 @@ extern "C++" int test_metafn_cat() {
                 tagged_type_list<int, char>, tagged_type_list<int, double>>,
             tagged_type_list<int, char, double>>);
 
+    static_assert(std::same_as<
+                  type_list_cat_t<
+                      std::tuple<int>, std::tuple<>, std::tuple<double>,
+                      std::tuple<char>>,
+                  std::tuple<int, double, char>>);
+    static_assert(std::same_as<
+                  value_list_cat_t<value_list<1>, value_list<>, value_list<2U>>,
+                  value_list<1, 2U>>);
+    static_assert(
+        std::same_as<
+            tagged_type_list_cat_t<
+                tagged_type_list<int, char>, tagged_type_list<int, double>,
+                tagged_type_list<int, bool>>,
+            tagged_type_list<int, char, double, bool>>);
+
     return neutron_test::result();
 }

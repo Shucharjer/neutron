@@ -1,7 +1,10 @@
 // IWYU pragma: private, include <neutron/metafn.hpp>
 #pragma once
 #ifndef ATOM_BUILDING_MODULE
+    #include <array>
     #include <cstddef>
+    #include <type_traits>
+    #include <utility>
 #endif
 #include "neutron/detail/metafn/at.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -22,16 +25,16 @@ using type_list_element_t = type_list_element<Index, TypeList>::type;
 
 ATOM_EXPORT template <std::size_t Index, typename Ty>
 struct value_list_element;
-template <template <auto...> typename Template, auto Val, auto... Others>
-struct value_list_element<0, Template<Val, Others...>> {
-    constexpr static auto value = Val;
-};
-template <
-    std::size_t Index, auto Val, auto... Others,
-    template <auto...> typename Template>
-struct value_list_element<Index, Template<Val, Others...>> {
-    constexpr static auto value =
-        value_list_element<Index - 1, Template<Others...>>::value;
+template <std::size_t Index, template <auto...> typename Template, auto... Vals>
+requires(Index < sizeof...(Vals))
+struct value_list_element<Index, Template<Vals...>> {
+#if ATOM_HAS_CXX26 && defined(__cpp_pack_indexing) &&                          \
+    __cpp_pack_indexing >= 202311L
+    static constexpr auto value = Vals...[Index];
+#else
+    static constexpr auto value =
+        type_at<Index, std::integral_constant<decltype(Vals), Vals>...>::value;
+#endif
 };
 ATOM_EXPORT template <std::size_t Index, typename Ty>
 constexpr inline auto value_list_element_v =

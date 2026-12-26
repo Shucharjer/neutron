@@ -45,6 +45,15 @@ void neutron_test::record_failure() {
     }
 }
 
+void neutron_test::report_failure(
+    bool expected, const char* expression, const std::source_location& loc) {
+    record_failure();
+    std::cerr << loc.file_name() << ':' << loc.line() << ": in "
+              << loc.function_name() << "\n  "
+              << (expected ? "require" : "require_false") << '(' << expression
+              << ") failed\n";
+}
+
 int main(int argc, char** argv) {
     using filter    = neutron::option<"--", "filter", std::string_view>;
     using help      = neutron::option<"--", "help", bool>;

@@ -1,5 +1,8 @@
 // IWYU pragma: private, include <neutron/metafn.hpp>
 #pragma once
+#ifndef ATOM_BUILDING_MODULE
+    #include <type_traits>
+#endif
 #include "neutron/detail/metafn/append.hpp"
 #include "neutron/detail/metafn/cat.hpp"
 #include "neutron/detail/metafn/definition.hpp"
@@ -103,53 +106,6 @@ using insert_tagged_type_list_inplace_t =
         Tag, TypeList, Ty, TaggedList>::type;
 
 ATOM_EXPORT template <
-    typename Tag, typename TypeList, auto Vals,
-    template <typename, auto...> typename TaggedList = tagged_value_list>
-struct insert_tagged_value_list_inplace;
-
-namespace _metafn_insert_inplace {
-
-template <
-    typename Tag, template <typename...> typename Template, auto Val,
-    template <typename, auto...> typename TaggedList, typename... Tls>
-struct _tagged_value_list_impl {
-    using type = Template<Tls..., TaggedList<Tag, Val>>;
-};
-
-template <
-    typename Tag, template <typename...> typename Template, auto Val,
-    template <typename, auto...> typename TaggedList, typename... Tls>
-requires type_list_has_tag_v<Template<Tls...>, Tag>
-struct _tagged_value_list_impl<Tag, Template, Val, TaggedList, Tls...> {
-    template <typename T>
-    struct convert {
-        using type = T;
-    };
-    template <template <typename, auto...> typename Tmp, auto... Vals>
-    struct convert<Tmp<Tag, Vals...>> {
-        using type = Tmp<Tag, Vals..., Val>;
-    };
-    using type = Template<typename convert<Tls>::type...>;
-};
-
-} // namespace _metafn_insert_inplace
-
-template <
-    typename Tag, template <typename...> typename Template, typename... Tls,
-    auto Val, template <typename, auto...> typename TaggedList>
-struct insert_tagged_value_list_inplace<
-    Tag, Template<Tls...>, Val, TaggedList> {
-    using type = typename _metafn_insert_inplace::_tagged_value_list_impl<
-        Tag, Template, Val, TaggedList, Tls...>::type;
-};
-ATOM_EXPORT template <
-    typename Tag, typename TypeList, auto Val,
-    template <typename, auto...> typename TaggedList = tagged_value_list>
-using insert_tagged_value_list_inplace_t =
-    typename insert_tagged_value_list_inplace<
-        Tag, TypeList, Val, TaggedList>::type;
-
-ATOM_EXPORT template <
     typename Tag, typename TypeList,
     template <typename, auto...> typename TaggedList, auto... Vals>
 struct insert_range_tagged_value_list_inplace;
@@ -162,22 +118,45 @@ struct insert_range_tagged_value_list_inplace<Tag, TypeList, TaggedList> {
 };
 
 template <
-    typename Tag, typename TypeList,
-    template <typename, auto...> typename TaggedList, auto Val>
-struct insert_range_tagged_value_list_inplace<Tag, TypeList, TaggedList, Val> {
-    using type =
-        insert_tagged_value_list_inplace_t<Tag, TypeList, Val, TaggedList>;
+    typename Tag, template <typename...> typename Template, typename... Lists,
+    template <typename, auto...> typename TaggedList, auto... Vals>
+requires(sizeof...(Vals) != 0)
+struct insert_range_tagged_value_list_inplace<
+    Tag, Template<Lists...>, TaggedList, Vals...> {
+    template <typename List>
+    struct convert {
+        using type = List;
+    };
+    template <template <typename, auto...> typename Tmp, auto... Existing>
+    struct convert<Tmp<Tag, Existing...>> {
+        using type = Tmp<Tag, Existing..., Vals...>;
+    };
+
+    static auto _insert() {
+        if constexpr (type_list_has_tag_v<Template<Lists...>, Tag>) {
+            return std::type_identity<
+                Template<typename convert<Lists>::type...>>{};
+        } else {
+            return std::type_identity<
+                Template<Lists..., TaggedList<Tag, Vals...>>>{};
+        }
+    }
+    using type = decltype(_insert())::type;
 };
 
-template <
-    typename Tag, typename TypeList,
-    template <typename, auto...> typename TaggedList, auto Val, auto... Others>
-struct insert_range_tagged_value_list_inplace<
-    Tag, TypeList, TaggedList, Val, Others...> {
-    using type = typename insert_range_tagged_value_list_inplace<
-        Tag, insert_tagged_value_list_inplace_t<Tag, TypeList, Val, TaggedList>,
-        TaggedList, Others...>::type;
+ATOM_EXPORT template <
+    typename Tag, typename TypeList, auto Val,
+    template <typename, auto...> typename TaggedList = tagged_value_list>
+struct insert_tagged_value_list_inplace {
+    using type = insert_range_tagged_value_list_inplace<
+        Tag, TypeList, TaggedList, Val>::type;
 };
+ATOM_EXPORT template <
+    typename Tag, typename TypeList, auto Val,
+    template <typename, auto...> typename TaggedList = tagged_value_list>
+using insert_tagged_value_list_inplace_t =
+    typename insert_tagged_value_list_inplace<
+        Tag, TypeList, Val, TaggedList>::type;
 
 ATOM_EXPORT template <
     typename Tag, typename TypeList,

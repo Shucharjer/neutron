@@ -2,7 +2,6 @@
 // With modules, the includer imports std.
 #ifndef ATOM_USES_MODULES
     #include <atomic>
-    #include <iostream>
     #include <source_location>
 #endif
 
@@ -33,18 +32,14 @@ namespace neutron_test {
 inline std::atomic<int> failures = 0;
 
 void record_failure();
+void report_failure(
+    bool expected, const char* expression, const std::source_location& loc);
 
 inline bool check(
     bool passed, bool expected, const char* expression,
     const std::source_location& loc) noexcept {
     if (passed != expected) {
-        record_failure();
-        // `std::cerr` instead of `stderr`, which is a macro that modules do
-        // not export.
-        std::cerr << loc.file_name() << ':' << loc.line() << ": in "
-                  << loc.function_name() << "\n  "
-                  << (expected ? "require" : "require_false") << '('
-                  << expression << ") failed\n";
+        report_failure(expected, expression, loc);
     }
     return passed == expected;
 }

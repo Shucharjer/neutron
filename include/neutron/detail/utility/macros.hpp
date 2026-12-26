@@ -40,7 +40,7 @@
 
 #ifndef ATOM_HAS_BUILTIN
     #if defined(__has_builtin)
-        #define ATOM_HAS_BUILTIN(x) __has_builtin(x)
+        #define ATOM_HAS_BUILTIN __has_builtin
     #else
         #define ATOM_HAS_BUILTIN(x) 0
     #endif
@@ -50,7 +50,7 @@
     #ifndef __has_feature
         #define ATOM_HAS_FEATURE(x) 0
     #else
-        #define ATOM_HAS_FEATURE(x) __has_feature(x)
+        #define ATOM_HAS_FEATURE __has_feature
     #endif
 #endif
 

@@ -19,6 +19,9 @@ extern "C++" int test_metafn_element() {
 
     static_assert(value_list_element_v<0, value_list<1, 2, 3>> == 1);
     static_assert(value_list_element_v<2, value_list<1, 2, 3>> == 3);
+    static_assert(std::same_as<
+                  decltype(value_list_element_v<1, value_list<0, 2U, false>>),
+                  const unsigned int>);
 
     return neutron_test::result();
 }

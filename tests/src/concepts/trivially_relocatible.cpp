@@ -1,3 +1,4 @@
+#include <neutron/macros.hpp>
 #ifdef ATOM_USES_MODULES
 import std;
 import neutron;
@@ -76,6 +77,25 @@ struct user_copy {
     user_copy(const user_copy&) {}
     user_copy& operator=(const user_copy&) { return *this; }
 };
+
+#if ATOM_HAS_REFLECTION
+struct default_moves {
+    default_moves(const default_moves&) {}
+    default_moves(default_moves&&) = default;
+    default_moves& operator=(const default_moves&) { return *this; }
+    default_moves& operator=(default_moves&&) = default;
+};
+
+struct copy_assignment_only {
+    copy_assignment_only(copy_assignment_only&&) = default;
+    copy_assignment_only& operator=(const copy_assignment_only&) {
+        return *this;
+    }
+};
+
+static_assert(trivially_relocatible<default_moves>);
+static_assert(!trivially_relocatible<copy_assignment_only>);
+#endif
 
 /// User-provided destructor.
 struct user_dtor {

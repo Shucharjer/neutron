@@ -37,21 +37,8 @@ template <
     template <typename...> typename Template, typename... Tys, typename Old,
     typename New>
 struct type_list_substitute<Template<Tys...>, Old, New> {
-    template <typename Curr, typename... Remains>
-    struct substitute;
-    template <typename... Curr>
-    struct substitute<Template<Curr...>> {
-        using type = Template<Curr...>;
-    };
-    template <typename... Curr, typename Ty, typename... Others>
-    struct substitute<Template<Curr...>, Ty, Others...> {
-        using type = typename substitute<
-            std::conditional_t<
-                std::is_same_v<Ty, Old>, Template<Curr..., New>,
-                Template<Curr..., Ty>>,
-            Others...>::type;
-    };
-    using type = typename substitute<Template<>, Tys...>::type;
+    using type =
+        Template<std::conditional_t<std::is_same_v<Tys, Old>, New, Tys>...>;
 };
 ATOM_EXPORT template <typename Template, typename Old, typename New>
 using type_list_substitute_t =

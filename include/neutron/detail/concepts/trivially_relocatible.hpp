@@ -2,11 +2,7 @@
 #pragma once
 #include "neutron/detail/utility/macros.hpp"
 
-#ifndef __has_feature
-    #define __has_feature(x) 0
-#endif
-
-#if __has_feature(__cpp_trivial_relocatability) &&                             \
+#if ATOM_HAS_FEATURE(__cpp_trivial_relocatability) &&                          \
     __cpp_trivial_relocatability >= 202502L && false
 
 namespace neutron {
@@ -19,15 +15,10 @@ using trivially_relocatible =
 
 #else
 
-    #include "neutron/detail/utility/macros.hpp"
-
     #if ATOM_HAS_REFLECTION
 
         #ifndef ATOM_BUILDING_MODULE
-            #include <algorithm>
             #include <meta>
-            #include <ranges>
-            #include <vector>
         #endif
 
 namespace neutron {
@@ -42,32 +33,25 @@ consteval std::meta::access_context _context() noexcept {
     return std::meta::access_context::unchecked();
 }
 
-consteval bool _has_no_virtual_base_class(std::meta::info type) {
-    return std::ranges::none_of(
-        std::meta::bases_of(type, _context()), [](std::meta::info base) {
-            return std::meta::is_virtual(base);
-        });
-}
-
 consteval bool _is_trivially_relocatible_subobject(std::meta::info subobject) {
     const auto type = std::meta::type_of(subobject);
     return std::meta::is_reference_type(type) ||
            _is_trivially_relocatible(type);
 }
 
-consteval bool _has_trivially_relocatible_subobjects(std::meta::info type) {
-    return std::ranges::all_of(
-               std::meta::bases_of(type, _context()),
-               _is_trivially_relocatible_subobject) &&
-           std::ranges::all_of(
-               std::meta::nonstatic_data_members_of(type, _context()),
-               _is_trivially_relocatible_subobject);
-}
-
 consteval bool _is_eligible_for_relocation(std::meta::info type) {
-    return _has_no_virtual_base_class(type) &&
-           _has_trivially_relocatible_subobjects(type) &&
-           std::meta::is_destructible_type(type);
+    for (auto base : std::meta::bases_of(type, _context())) {
+        if (std::meta::is_virtual(base) ||
+            !_is_trivially_relocatible_subobject(base)) {
+            return false;
+        }
+    }
+    for (auto member : std::meta::nonstatic_data_members_of(type, _context())) {
+        if (!_is_trivially_relocatible_subobject(member)) {
+            return false;
+        }
+    }
+    return std::meta::is_destructible_type(type);
 }
 
 consteval bool _is_trivially_relocatible_if_eligible(std::meta::info) {
@@ -76,13 +60,16 @@ consteval bool _is_trivially_relocatible_if_eligible(std::meta::info) {
 
 consteval bool _is_union_without_user_declared_special_member_functions(
     std::meta::info type) {
-    return std::meta::is_union_type(type) &&
-           std::ranges::none_of(
-               std::meta::members_of(type, _context()),
-               [](std::meta::info member) {
-                   return std::meta::is_special_member_function(member) &&
-                          std::meta::is_user_declared(member);
-               });
+    if (!std::meta::is_union_type(type)) {
+        return false;
+    }
+    for (auto member : std::meta::members_of(type, _context())) {
+        if (std::meta::is_special_member_function(member) &&
+            std::meta::is_user_declared(member)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 consteval bool _is_neither_user_provided_nor_deleted(std::meta::info member) {
@@ -93,45 +80,37 @@ consteval bool _is_neither_user_provided_nor_deleted(std::meta::info member) {
 /// @brief Checks the special member selected for an xvalue of the class.
 /// @note A defaulted move operation defined as deleted is ignored by overload
 /// resolution, so the copy operation is selected instead.
-consteval bool _selects_default_special_member(
-    const std::vector<std::meta::info>& members, auto is_move, auto is_copy) {
-    auto moves =
-        members | std::views::filter([is_move](std::meta::info member) {
-            return is_move(member) && !(std::meta::is_defaulted(member) &&
-                                        std::meta::is_deleted(member));
-        });
-    if (!std::ranges::empty(moves)) {
-        return std::ranges::all_of(
-            moves, _is_neither_user_provided_nor_deleted);
-    }
-    return std::ranges::all_of(
-        members | std::views::filter(is_copy),
-        _is_neither_user_provided_nor_deleted);
-}
-
 consteval bool _is_default_movable(std::meta::info type) {
-    const auto members = std::meta::members_of(type, _context());
-    return _selects_default_special_member(
-               members,
-               [](std::meta::info member) {
-                   return std::meta::is_move_constructor(member);
-               },
-               [](std::meta::info member) {
-                   return std::meta::is_copy_constructor(member);
-               }) &&
-           _selects_default_special_member(
-               members,
-               [](std::meta::info member) {
-                   return std::meta::is_move_assignment(member);
-               },
-               [](std::meta::info member) {
-                   return std::meta::is_copy_assignment(member);
-               }) &&
-           std::ranges::all_of(
-               members | std::views::filter([](std::meta::info member) {
-                   return std::meta::is_destructor(member);
-               }),
-               _is_neither_user_provided_nor_deleted);
+    bool move_ctor      = false;
+    bool move_assign    = false;
+    bool copy_ctor_ok   = true;
+    bool copy_assign_ok = true;
+    for (auto member : std::meta::members_of(type, _context())) {
+        if (!std::meta::is_special_member_function(member)) {
+            continue;
+        }
+        if (std::meta::is_move_constructor(member) ||
+            std::meta::is_move_assignment(member)) {
+            if (std::meta::is_defaulted(member) &&
+                std::meta::is_deleted(member)) {
+                continue;
+            }
+            if (!_is_neither_user_provided_nor_deleted(member)) {
+                return false;
+            }
+            move_ctor |= std::meta::is_move_constructor(member);
+            move_assign |= std::meta::is_move_assignment(member);
+        } else if (std::meta::is_copy_constructor(member)) {
+            copy_ctor_ok &= _is_neither_user_provided_nor_deleted(member);
+        } else if (std::meta::is_copy_assignment(member)) {
+            copy_assign_ok &= _is_neither_user_provided_nor_deleted(member);
+        } else if (
+            std::meta::is_destructor(member) &&
+            !_is_neither_user_provided_nor_deleted(member)) {
+            return false;
+        }
+    }
+    return (move_ctor || copy_ctor_ok) && (move_assign || copy_assign_ok);
 }
 
 consteval bool _is_trivially_relocatible(std::meta::info type) {
@@ -167,7 +146,7 @@ ATOM_EXPORT template <typename Ty>
 concept trivially_relocatible = __builtin_is_cpp_trivially_relocatible(Ty);
 }
 
-    #elif !defined(__clang__) && __has_builtin(__is_trivially_relocatible)
+    #elif !defined(__clang__) && ATOM_HAS_BUILTIN(__is_trivially_relocatible)
 
 namespace neutron {
 

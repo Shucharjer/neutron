@@ -27,6 +27,7 @@
     #include "neutron/detail/metafn/rebind.hpp"
     #include "neutron/detail/metafn/requires.hpp"
     #include "neutron/detail/metafn/same.hpp"
+    #include "neutron/detail/metafn/select.hpp"
     #include "neutron/detail/metafn/size.hpp"
     #include "neutron/detail/metafn/sort.hpp"
     #include "neutron/detail/metafn/specific.hpp"

@@ -240,6 +240,24 @@ void test_startup_systems_share_locals_and_resources_with_world() {
 }
 
 void test_run_with_no_worlds_or_several_worlds() {
+    constexpr auto grouped = world_desc | execute<group<1>>;
+    constexpr auto single  = world_desc | execute<individual>;
+    constexpr auto last    = grouped | set_identifier<"last">;
+    using first_world =
+        basic_world<std::remove_cv_t<decltype(grouped)>, alloc_t>;
+    using last_world = basic_world<std::remove_cv_t<decltype(last)>, alloc_t>;
+    using single_world =
+        basic_world<std::remove_cv_t<decltype(single)>, alloc_t>;
+    using expected = run_envs<
+        run_env_for_group<1, first_world, last_world>,
+        run_env_for_individual<single_world>,
+        run_env_for_group<0, basic_world<world_descriptor_t<>, alloc_t>>,
+        run_env_for_individual<single_world>>;
+    static_assert(
+        std::is_same_v<
+            run_envs_for<alloc_t, grouped, single, world_desc, last, single>,
+            expected>);
+
     run_envs_for<alloc_t> empty;
     auto scheduler = execution::inline_scheduler{};
     require(this_thread::sync_wait(empty.run<update>(scheduler, {})));

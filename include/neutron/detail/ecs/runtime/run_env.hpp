@@ -1,6 +1,7 @@
 // IWYU pragma: private, include <neutron/ecs.hpp>
 #pragma once
 #ifndef ATOM_BUILDING_MODULE
+    #include <array>
     #include <chrono>
     #include <concepts>
     #include <cstddef>
@@ -21,7 +22,6 @@
 #include "neutron/detail/metafn/definition.hpp"
 #include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/metafn/filter.hpp"
-#include "neutron/detail/metafn/rebind.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
@@ -177,83 +177,6 @@ public:
     using internal::_single_world_env<World, individual_t>::_single_world_env;
 };
 
-template <typename Alloc, typename Envs, auto... Worlds>
-struct _run_envs_for_impl;
-template <typename Alloc, typename... Envs>
-struct _run_envs_for_impl<Alloc, type_list<Envs...>> {
-    using type = type_list<Envs...>;
-};
-template <typename Alloc, typename... Envs, auto World, auto... Others>
-struct _run_envs_for_impl<Alloc, type_list<Envs...>, World, Others...> {
-    static constexpr auto policy          = get_execution_policy(World);
-    static constexpr bool is_individual   = policy.is_individual;
-    static constexpr std::size_t group_id = policy.id;
-
-    using descriptor_t = std::remove_cvref_t<decltype(World)>;
-    using world_t      = basic_world<descriptor_t, Alloc>;
-    using env_t        = std::conditional_t<
-        is_individual, run_env_for_individual<world_t>,
-        run_env_for_group<group_id, world_t>>;
-
-    using type =
-        _run_envs_for_impl<Alloc, type_list<Envs..., env_t>, Others...>::type;
-};
-
-template <typename>
-struct _run_envs_combine;
-
-template <typename, typename>
-struct _run_envs_combine_impl;
-
-template <template <typename...> typename Tmp, typename... Result>
-struct _run_envs_combine_impl<Tmp<>, Tmp<Result...>> {
-    using type = Tmp<Result...>;
-};
-
-template <typename>
-struct _run_env_combine;
-
-template <
-    template <typename...> typename Tmp, std::size_t GroupId,
-    typename... Worlds>
-struct _run_env_combine<Tmp<run_env_for_group<GroupId, Worlds>...>> {
-    using type = run_env_for_group<GroupId, Worlds...>;
-};
-
-template <
-    template <typename...> typename Tmp, std::size_t GroupId, typename World,
-    typename... Others, typename... Result>
-struct _run_envs_combine_impl<
-    Tmp<run_env_for_group<GroupId, World>, Others...>, Tmp<Result...>> {
-    using policy_type = group_t<GroupId>;
-    template <typename T>
-    using filter = std::is_same<typename T::policy_type, policy_type>;
-    template <typename T>
-    using neg    = std::negation<filter<T>>;
-    using envs_t = type_list_filter_t<
-        filter, Tmp<run_env_for_group<GroupId, World>, Others...>>;
-    using env_t    = _run_env_combine<envs_t>::type;
-    using others_t = type_list_filter_t<
-        neg, Tmp<run_env_for_group<GroupId, World>, Others...>>;
-    using result_t = Tmp<Result..., env_t>;
-    using type     = _run_envs_combine_impl<others_t, result_t>::type;
-};
-
-template <
-    template <typename...> typename Tmp, typename World, typename... Others,
-    typename... Result>
-struct _run_envs_combine_impl<
-    Tmp<run_env_for_individual<World>, Others...>, Tmp<Result...>> {
-    using others_t = Tmp<Others...>;
-    using result_t = Tmp<Result..., run_env_for_individual<World>>;
-    using type     = _run_envs_combine_impl<others_t, result_t>::type;
-};
-
-template <template <typename...> typename Tmp, typename... Envs>
-struct _run_envs_combine<Tmp<Envs...>> {
-    using type = _run_envs_combine_impl<Tmp<Envs...>, Tmp<>>::type;
-};
-
 ATOM_EXPORT template <typename... Envs>
 class run_envs;
 
@@ -315,10 +238,65 @@ private:
                internal::run_env_config<Alloc>{ alloc, parallelism })...) {}
 };
 
+template <typename Alloc, auto... Worlds>
+struct _run_envs_for_impl {
+    using worlds =
+        type_list<basic_world<std::remove_cvref_t<decltype(Worlds)>, Alloc>...>;
+    static constexpr std::array<
+        queries::get_execution_policy_t::policy, sizeof...(Worlds)>
+        policies{ get_execution_policy(Worlds)... };
+
+    static consteval auto leaders() {
+        selected_indices<sizeof...(Worlds)> result;
+        for (std::size_t index = 0; index < policies.size(); ++index) {
+            const auto policy = policies[index];
+            bool first        = true;
+            if (!policy.is_individual) {
+                for (std::size_t prev = 0; prev < index; ++prev) {
+                    if (!policies[prev].is_individual &&
+                        policies[prev].id == policy.id) {
+                        first = false;
+                        break;
+                    }
+                }
+            }
+            if (first) {
+                result.positions[result.count++] = index;
+            }
+        }
+        return result;
+    }
+
+    template <std::size_t GroupId, typename... Members>
+    static run_env_for_group<GroupId, Members...>
+        group_for(type_list<Members...>);
+
+    template <std::size_t Index>
+    static auto environment() {
+        constexpr auto policy = policies[Index];
+        if constexpr (policy.is_individual) {
+            using world = type_list_element_t<Index, worlds>;
+            return std::type_identity<run_env_for_individual<world>>{};
+        } else {
+            constexpr auto members = make_selected_indices<sizeof...(Worlds)>(
+                { (!get_execution_policy(Worlds).is_individual &&
+                   get_execution_policy(Worlds).id == policy.id)... });
+            using selected = select_elements_t<members, worlds>;
+            return std::type_identity<decltype(group_for<policy.id>(
+                selected{}))>{};
+        }
+    }
+
+    static constexpr auto order = leaders();
+    template <std::size_t... Indices>
+    static auto make(std::index_sequence<Indices...>) -> run_envs<
+        typename decltype(environment<order.positions[Indices]>())::type...>;
+
+    using type = decltype(make(std::make_index_sequence<order.count>{}));
+};
+
 ATOM_EXPORT template <typename Alloc, auto... Worlds>
-using run_envs_for = type_list_rebind_t<
-    run_envs, typename _run_envs_combine<typename _run_envs_for_impl<
-                  Alloc, type_list<>, Worlds...>::type>::type>;
+using run_envs_for = _run_envs_for_impl<Alloc, Worlds...>::type;
 
 } // namespace neutron
 

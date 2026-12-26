@@ -34,6 +34,8 @@ extern "C++" int test_metafn_from() {
     static_assert(std::get<0>(t) == 1);
     static_assert(std::get<1>(t) == 2);
     static_assert(std::get<2>(t) == 3);
+    static_assert(tuple_from_value(value_list<1, 2, 3>{}) == t);
+    static_assert(tuple_from_value(value_list<>{}) == std::tuple<>{});
 
     return neutron_test::result();
 }

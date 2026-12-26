@@ -1,11 +1,42 @@
 // IWYU pragma: private, include <neutron/metafn.hpp>
 #pragma once
-#include "neutron/detail/metafn/cat.hpp"
+#ifndef ATOM_BUILDING_MODULE
+    #include <array>
+    #include <cstddef>
+#endif
+#include "neutron/detail/metafn/definition.hpp"
+#include "neutron/detail/metafn/element.hpp"
 #include "neutron/detail/metafn/empty.hpp"
-#include "neutron/detail/metafn/has.hpp"
+#include "neutron/detail/metafn/select.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
 namespace neutron {
+
+namespace _metafn_select {
+
+template <typename>
+inline constexpr char type_key = 0;
+
+template <typename... Types>
+consteval auto unique_indices(std::size_t prefix = 0) {
+    constexpr std::array<const char*, sizeof...(Types)> keys{
+        &type_key<Types>...
+    };
+    selected_indices<sizeof...(Types)> result;
+    for (std::size_t index = 0; index < keys.size(); ++index) {
+        std::size_t previous = 0;
+        while (index >= prefix && previous < result.count &&
+               keys[result.positions[previous]] != keys[index]) {
+            ++previous;
+        }
+        if (index < prefix || previous == result.count) {
+            result.positions[result.count++] = index;
+        }
+    }
+    return result;
+}
+
+} // namespace _metafn_select
 
 ATOM_EXPORT template <typename TypeList>
 struct dedup_type_list;
@@ -15,24 +46,10 @@ struct dedup_type_list<Template<Tys...>> {
     using type = Template<__builtin_dedup_pack<Tys...>...>;
 };
 #else
-template <typename TypeList, typename...>
-struct _dedup_type_list_impl;
-template <template <typename...> typename Template, typename... Acc>
-struct _dedup_type_list_impl<Template<Acc...>> {
-    using type = Template<Acc...>;
-};
-template <
-    template <typename...> typename Template, typename... Acc, typename Ty,
-    typename... Others>
-struct _dedup_type_list_impl<Template<Acc...>, Ty, Others...> {
-    static constexpr bool appeared = (std::is_same_v<Acc, Ty> || ...);
-    using next_acc =
-        std::conditional_t<appeared, Template<Acc...>, Template<Acc..., Ty>>;
-    using type = _dedup_type_list_impl<next_acc, Others...>::type;
-};
 template <template <typename...> typename Template, typename... Tys>
 struct dedup_type_list<Template<Tys...>> {
-    using type = _dedup_type_list_impl<Template<>, Tys...>::type;
+    using type = select_elements_t<
+        _metafn_select::unique_indices<Tys...>(), Template<Tys...>>;
 };
 #endif
 ATOM_EXPORT template <typename Tl>
@@ -45,17 +62,15 @@ template <template <auto...> typename Template, typename Prev>
 struct dedup_value_list<Template<>, Prev> {
     using type = Prev;
 };
-template <
-    template <auto...> typename Template, auto Val, auto... Others,
-    typename Prev>
-struct dedup_value_list<Template<Val, Others...>, Prev> {
-    using current_list = std::conditional_t<
-        value_list_has<Prev, Val>::value, Template<>, Template<Val>>;
-    using type = dedup_value_list<
-        Template<Others...>, value_list_cat_t<Prev, current_list>>::type;
+template <template <auto...> typename Template, auto... Vals, auto... Prev>
+requires(sizeof...(Vals) != 0)
+struct dedup_value_list<Template<Vals...>, Template<Prev...>> {
+    using type = select_elements_t<
+        _metafn_select::unique_indices<
+            value_list<Prev>..., value_list<Vals>...>(sizeof...(Prev)),
+        Template<Prev..., Vals...>>;
 };
 ATOM_EXPORT template <typename Vl>
 using dedup_value_list_t = dedup_value_list<Vl>::type;
-
 
 } // namespace neutron

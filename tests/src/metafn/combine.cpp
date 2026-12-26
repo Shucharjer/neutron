@@ -25,5 +25,12 @@ extern "C++" int test_metafn_combine() {
                 std::tuple<int>, std::tuple<char>, std::pair<double, long>>>,
             type_list<std::tuple<int, char>, std::pair<double, long>>>);
 
+    static_assert(std::same_as<type_list_conbine_t<type_list<>>, type_list<>>);
+    static_assert(std::same_as<
+                  type_list_conbine_t<std::tuple<
+                      type_list<int>, std::tuple<char>, type_list<double>,
+                      std::tuple<long>>>,
+                  std::tuple<type_list<int, double>, std::tuple<char, long>>>);
+
     return neutron_test::result();
 }

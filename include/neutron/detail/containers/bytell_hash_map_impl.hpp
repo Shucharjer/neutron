@@ -997,18 +997,9 @@ struct AlignmentOr8Bytes<T, typename std::enable_if<alignof(T) >= 1>::type> {
     static constexpr std::size_t value = alignof(T);
 };
 template <typename... Args>
-struct CalculateBytellBlockSize;
-template <typename First, typename... More>
-struct CalculateBytellBlockSize<First, More...> {
-    static constexpr std::size_t this_value = AlignmentOr8Bytes<First>::value;
-    static constexpr std::size_t base_value =
-        CalculateBytellBlockSize<More...>::value;
+struct CalculateBytellBlockSize {
     static constexpr std::size_t value =
-        this_value > base_value ? this_value : base_value;
-};
-template <>
-struct CalculateBytellBlockSize<> {
-    static constexpr std::size_t value = 8;
+        (std::max)({ std::size_t{ 8 }, AlignmentOr8Bytes<Args>::value... });
 };
 } // namespace detailv8
 

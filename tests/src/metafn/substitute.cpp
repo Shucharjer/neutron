@@ -4,6 +4,7 @@ import neutron;
 #else
     #include <concepts>
     #include <tuple>
+    #include <utility>
     #include <neutron/metafn.hpp>
 #endif
 #include "require.hpp"
@@ -11,6 +12,12 @@ import neutron;
 using namespace neutron;
 
 extern "C++" int test_metafn_substitute() {
+    static_assert(std::same_as<
+                  type_list_substitute_t<std::pair<int, const int>, int, long>,
+                  std::pair<long, const int>>);
+    static_assert(std::same_as<
+                  type_list_substitute_t<type_list<>, int, long>, type_list<>>);
+
     // Replaces every occurrence of a type.
     static_assert(
         std::same_as<

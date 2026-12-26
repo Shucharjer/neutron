@@ -5,6 +5,21 @@
 
 namespace neutron {
 
+namespace _metafn_cat {
+
+template <template <typename...> typename Cat, typename List>
+struct operand {
+    using type = List;
+    template <typename Other>
+    auto operator+(operand<Cat, Other>) const
+        -> operand<Cat, typename Cat<List, Other>::type>;
+};
+
+template <template <typename...> typename Cat, typename... Lists>
+using concatenate = decltype((... + operand<Cat, Lists>{}))::type;
+
+} // namespace _metafn_cat
+
 // type_list_cat<...>
 
 ATOM_EXPORT template <typename... Tls>
@@ -25,11 +40,10 @@ struct type_list_cat<Template<Tys1...>, Template<Tys2...>> {
 };
 template <typename Tl1, typename Tl2, typename... Tls>
 struct type_list_cat<Tl1, Tl2, Tls...> {
-    using type = typename type_list_cat<
-        typename type_list_cat<Tl1, Tl2>::type, Tls...>::type;
+    using type = _metafn_cat::concatenate<type_list_cat, Tl1, Tl2, Tls...>;
 };
 ATOM_EXPORT template <typename... Tls>
-using type_list_cat_t = typename type_list_cat<Tls...>::type;
+using type_list_cat_t = type_list_cat<Tls...>::type;
 
 // value_list_cat<...>
 
@@ -49,11 +63,10 @@ struct value_list_cat<Template<Vals1...>, Template<Vals2...>> {
 };
 template <typename Vl1, typename Vl2, typename... Vls>
 struct value_list_cat<Vl1, Vl2, Vls...> {
-    using type = typename value_list_cat<
-        typename value_list_cat<Vl1, Vl2>::type, Vls...>::type;
+    using type = _metafn_cat::concatenate<value_list_cat, Vl1, Vl2, Vls...>;
 };
 ATOM_EXPORT template <typename... Vls>
-using value_list_cat_t = typename value_list_cat<Vls...>::type;
+using value_list_cat_t = value_list_cat<Vls...>::type;
 
 // type_list_list_cat<...>
 
@@ -68,7 +81,7 @@ struct type_list_list_cat<Template<Lists...>> {
     using type = Template<type_list_cat_t<Lists...>>;
 };
 ATOM_EXPORT template <typename TypeList>
-using type_list_list_cat_t = typename type_list_list_cat<TypeList>::type;
+using type_list_list_cat_t = type_list_list_cat<TypeList>::type;
 
 // type_list_value_list_cat<...>
 
@@ -79,8 +92,7 @@ struct type_list_value_list_cat<Template<ValueLists...>> {
     using type = Template<value_list_cat_t<ValueLists...>>;
 };
 ATOM_EXPORT template <typename TypeList>
-using type_list_value_list_cat_t =
-    typename type_list_value_list_cat<TypeList>::type;
+using type_list_value_list_cat_t = type_list_value_list_cat<TypeList>::type;
 
 ATOM_EXPORT template <typename...>
 struct tagged_type_list_cat;
@@ -98,10 +110,10 @@ struct tagged_type_list_cat<Template<Tag, Tys1...>, Template<Tag, Tys2...>> {
 };
 template <typename Tl1, typename Tl2, typename... Tls>
 struct tagged_type_list_cat<Tl1, Tl2, Tls...> {
-    using type = typename tagged_type_list_cat<
-        typename tagged_type_list_cat<Tl1, Tl2>::type, Tls...>::type;
+    using type =
+        _metafn_cat::concatenate<tagged_type_list_cat, Tl1, Tl2, Tls...>;
 };
 ATOM_EXPORT template <typename... Tls>
-using tagged_type_list_cat_t = typename tagged_type_list_cat<Tls...>::type;
+using tagged_type_list_cat_t = tagged_type_list_cat<Tls...>::type;
 
 } // namespace neutron

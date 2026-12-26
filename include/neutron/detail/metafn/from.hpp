@@ -28,19 +28,15 @@ using type_list_from_value_t =
 ATOM_EXPORT template <typename Ty>
 requires is_value_list_v<Ty>
 constexpr auto tuple_from_value() noexcept {
-    return []<std::size_t... Is>(std::index_sequence<Is...>) {
-        return std::make_tuple(value_list_element_v<Is, Ty>...);
-    }(std::make_index_sequence<value_list_size_v<Ty>>());
+    return []<auto... Vals>(value_list<Vals...>) {
+        return std::make_tuple(Vals...);
+    }(Ty{});
 }
-/**
- * @brief Make a tuple from a value_list.
- */
+
 ATOM_EXPORT template <typename Ty>
 requires is_value_list_v<Ty>
 constexpr auto tuple_from_value(Ty) noexcept {
-    return []<std::size_t... Is>(std::index_sequence<Is...>) {
-        return std::make_tuple(value_list_element_v<Is, Ty>...);
-    }(std::make_index_sequence<value_list_size_v<Ty>>());
+    return tuple_from_value<Ty>();
 }
 
 ATOM_EXPORT template <typename>

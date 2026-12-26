@@ -49,5 +49,15 @@ extern "C++" int test_metafn_insert_inplace() {
                       int, type_list<char>, tagged_value_list, 1, 2, 3>,
                   type_list<char, tagged_value_list<int, 1, 2, 3>>>);
 
+    using initial = type_list<char, tagged_value_list<int, 2>>;
+    static_assert(std::same_as<
+                  insert_range_tagged_value_list_inplace_t<
+                      int, initial, tagged_value_list>,
+                  initial>);
+    static_assert(std::same_as<
+                  insert_range_tagged_value_list_inplace_t<
+                      int, initial, tagged_value_list, 4U, true>,
+                  type_list<char, tagged_value_list<int, 2, 4U, true>>>);
+
     return neutron_test::result();
 }
