@@ -1,0 +1,9 @@
+{
+  "include_paths": [
+    "include"
+  ],
+  "sources": [
+    "single_header/neutron.hpp.in"
+  ],
+  "target": "single_header/include/neutron.hpp"
+}
