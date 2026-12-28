@@ -14,7 +14,7 @@ namespace neutron {
 
 /*! @cond TURN_OFF_DOXYGEN */
 
-namespace _metafn_select {
+namespace _metafn_dedup {
 
 template <typename>
 inline constexpr char type_key = 0;
@@ -38,7 +38,7 @@ consteval auto unique_indices(std::size_t prefix = 0) {
     return result;
 }
 
-} // namespace _metafn_select
+} // namespace _metafn_dedup
 
 /*! @endcond */
 
@@ -53,7 +53,7 @@ struct dedup_type_list<Template<Tys...>> {
 template <template <typename...> typename Template, typename... Tys>
 struct dedup_type_list<Template<Tys...>> {
     using type = select_elements_t<
-        _metafn_select::unique_indices<Tys...>(), Template<Tys...>>;
+        _metafn_dedup::unique_indices<Tys...>(), Template<Tys...>>;
 };
 #endif
 ATOM_EXPORT template <typename Tl>
@@ -70,8 +70,8 @@ template <template <auto...> typename Template, auto... Vals, auto... Prev>
 requires(sizeof...(Vals) != 0)
 struct dedup_value_list<Template<Vals...>, Template<Prev...>> {
     using type = select_elements_t<
-        _metafn_select::unique_indices<
-            value_list<Prev>..., value_list<Vals>...>(sizeof...(Prev)),
+        _metafn_dedup::unique_indices<value_list<Prev>..., value_list<Vals>...>(
+            sizeof...(Prev)),
         Template<Prev..., Vals...>>;
 };
 ATOM_EXPORT template <typename Vl>

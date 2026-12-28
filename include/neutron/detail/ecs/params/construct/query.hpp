@@ -20,8 +20,10 @@ struct construct_from_world_t<Stage, Sys, query<Filters...>> {
             type_list_has_v<params, arg_t>,
             "the query is not requested by any system of this world");
 
-        using querior_t =
-            typename arg_t::template querior_type<typename World::allocator_type>;
+        using node = internal::node_cache<
+            typename World::allocator_type, systuple<Stage, Sys, Filters...>,
+            typename World::descriptor_type>;
+        using querior_t = node::type;
         // Synchronized by the runtime before the stage, see
         // `basic_querior::sync`.
         auto& querior = get_first<querior_t>(world_accessor::queries(world));

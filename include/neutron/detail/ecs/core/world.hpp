@@ -69,12 +69,12 @@ public:
 private:
     template <typename Query>
     struct _to_querior {
-        using type = Query::template querior_type<Alloc>;
+        using type = internal::node_cache<Alloc, Query, Descriptor>::type;
     };
 
-    /// @brief One cached querior per distinct query requested by a system.
-    using queriors_type = type_list_convert_t<
-        _to_querior, dedup_type_list_t<query_cache_of<descriptor_type>>>;
+    using queriors_type  = dedup_type_list_t<type_list_convert_t<
+        _to_querior,
+        collect_params_with_sys_of<descriptor_type, query, false>>>;
     using resources_type = dedup_type_list_t<type_list_convert_t<
         std::remove_cvref,
         type_list_export_as_t<

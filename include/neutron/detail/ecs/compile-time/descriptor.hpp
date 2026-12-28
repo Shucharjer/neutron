@@ -2,6 +2,7 @@
 #pragma once
 #ifndef ATOM_BUILDING_MODULE
     #include <array>
+    #include <atomic>
     #include <concepts>
     #include <cstddef>
     #include <cstdint>
@@ -25,6 +26,8 @@ ATOM_EXPORT struct description_tag {};
 ATOM_EXPORT template <typename... Args>
 struct world_descriptor_t;
 
+/*! @cond TURN_OFF_DOXYGEN */
+
 namespace internal {
 
 template <typename T>
@@ -33,6 +36,8 @@ template <typename... Args>
 constexpr bool _is_world_descriptor<world_descriptor_t<Args...>> = true;
 
 } // namespace internal
+
+/*! @endcond */
 
 ATOM_EXPORT template <typename T>
 concept description =
@@ -120,6 +125,24 @@ struct get_if_exist<Tmp<Tys...>, T> {
 
 } // namespace _metafn
 
+/**
+ * @brief Declares that `T&` may be used by several systems at the same time,
+ * e.g. because `T` synchronizes internally.
+ *
+ * Specialize it to `true` like `as_component`. Systems of a stage that may
+ * run at the same time may then share `res<T&>` / `global<T&>` (and component
+ * `T&`) without being ordered, leaving the synchronization to `T` itself
+ * rather than to the order of whole systems.
+ */
+ATOM_EXPORT template <typename Ty>
+constexpr bool as_concurrent_safe = false;
+
+template <typename Ty>
+constexpr bool as_concurrent_safe<std::atomic<Ty>> = true;
+
+ATOM_EXPORT template <typename Ty>
+concept concurrent_safe = as_concurrent_safe<std::remove_cvref_t<Ty>>;
+
 ATOM_EXPORT enum class accessibility : std::uint8_t {
     read,
     write
@@ -128,7 +151,8 @@ ATOM_EXPORT enum class accessibility : std::uint8_t {
 ATOM_EXPORT enum class access_domain : std::uint8_t {
     component,
     resource,
-    global
+    global,
+    change_tick
 };
 
 ATOM_EXPORT template <access_domain Domain, typename Request>

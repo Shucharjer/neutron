@@ -3,11 +3,15 @@
 #include "neutron/detail/ecs/fwd.hpp"
 
 #ifndef ATOM_BUILDING_MODULE
+    #include <algorithm>
+    #include <array>
     #include <concepts>
     #include <cstddef>
     #include <cstdint>
+    #include <limits>
     #include <span>
     #include <type_traits>
+    #include <utility>
     #include <vector>
 #endif
 #include "neutron/detail/concepts/allocator.hpp"
@@ -17,10 +21,13 @@
 #include "neutron/detail/ecs/core/slice.hpp"
 #include "neutron/detail/ecs/core/world_accessor.hpp"
 #include "neutron/detail/metafn/convert.hpp"
+#include "neutron/detail/metafn/dedup.hpp"
 #include "neutron/detail/metafn/definition.hpp"
 #include "neutron/detail/metafn/expose.hpp"
 #include "neutron/detail/metafn/filter.hpp"
+#include "neutron/detail/metafn/has.hpp"
 #include "neutron/detail/metafn/rebind.hpp"
+#include "neutron/detail/metafn/size.hpp"
 #include "neutron/detail/metafn/specific.hpp"
 #include "neutron/detail/type_traits/same_cvref.hpp"
 #include "neutron/detail/utility/macros.hpp"
@@ -101,9 +108,8 @@ struct withany {
 };
 
 ATOM_EXPORT template <component_like... Args>
-struct changed {
+struct changed : with<Args...> {
     using conflict_list = without<Args...>;
-    constexpr bool fetch(const auto& archetype) { return true; }
 };
 
 /*! @cond TURN_OFF_DOXYGEN */
@@ -112,7 +118,8 @@ template <typename Ty>
 struct _is_with_like {
     constexpr static auto value = is_specific_type_list_v<with, Ty> ||
                                   is_specific_type_list_v<without, Ty> ||
-                                  is_specific_type_list_v<withany, Ty>;
+                                  is_specific_type_list_v<withany, Ty> ||
+                                  is_specific_type_list_v<changed, Ty>;
 };
 
 template <typename Ty>
@@ -129,6 +136,9 @@ template <typename Ty>
 struct _is_withany : is_specific_type_list<withany, Ty> {};
 template <typename Ty>
 constexpr auto _is_withany_v = _is_withany<Ty>::value;
+
+template <typename Ty>
+struct _is_changed : is_specific_type_list<changed, Ty> {};
 
 namespace _query_filter {
 
@@ -149,19 +159,29 @@ concept _has_fetch =
 
 } // namespace _query_filter
 
+/*! @endcond */
+
 ATOM_EXPORT template <typename Filter, typename Alloc>
 concept query_filter = _query_filter::_has_init<Filter, Alloc> ||
                        _query_filter::_has_fetch<Filter, Alloc>;
+
+/*! @cond TURN_OFF_DOXYGEN */
 
 namespace internal {
 
 template <typename... Filters>
 struct query_traits {
-    using filters_type   = type_list<Filters...>;
-    using component_list = type_list_recurse_expose_t<
-        bundle,
-        type_list_expose_t<with, type_list_filter_t<_is_with, filters_type>>,
-        same_cvref>;
+    using filters_type       = type_list<Filters...>;
+    using changed_components = dedup_type_list_t<type_list_convert_t<
+        std::remove_cvref,
+        type_list_recurse_expose_t<
+            bundle,
+            type_list_expose_t<
+                changed, type_list_filter_t<_is_changed, filters_type>>>>>;
+    using component_list     = type_list_recurse_expose_t<
+            bundle,
+            type_list_expose_t<with, type_list_filter_t<_is_with, filters_type>>,
+            same_cvref>;
     using nempty_comp_list =
         type_list_filter_t<_concepts::nonempty, component_list>;
     using rnempty_comp_list =
@@ -171,13 +191,68 @@ struct query_traits {
 
 } // namespace internal
 
-/*! @endcond */
-
 namespace _basic_querior {
 
-template <std_simple_allocator Alloc, typename... Filters>
-struct _basic_querior_base {
+template <typename Identity>
+inline constexpr char observer_key = 0;
 
+template <std::size_t Count, typename Handle>
+struct handle_table {
+    std::array<Handle, Count> items{};
+};
+
+template <typename Handle>
+struct handle_table<0, Handle> {};
+
+struct no_filter {};
+
+struct filter_binding {
+    const void* source{};
+    bool (*predicate)(const void*, entity_t){};
+};
+
+template <
+    typename Storage, std::size_t ColumnCount, std::size_t ReadCount,
+    bool Fetch>
+struct entry : Storage {
+    ATOM_NO_UNIQUE_ADDR
+    handle_table<ColumnCount, _archetype::column_state*> writes{};
+    ATOM_NO_UNIQUE_ADDR
+    handle_table<ReadCount, _archetype::observer_state*> reads{};
+    ATOM_NO_UNIQUE_ADDR
+    std::conditional_t<Fetch, filter_binding, no_filter> filter{};
+
+    using Storage::Storage;
+
+    explicit constexpr entry(const Storage& rows) noexcept : Storage(rows) {}
+
+    ATOM_ATTRS(ATOM_NODISCARD)
+    bool fetch(std::size_t row) const
+    requires Fetch
+    {
+        return filter.predicate(filter.source, this->entities()[row]);
+    }
+};
+
+/// @brief Minimum block size across tracked and blocked columns, or 0 if flat.
+template <typename Changes, typename Columns>
+inline constexpr std::size_t block_size =
+    []<typename... Tracked, typename... Values>(
+        type_list<Tracked...>, type_list<Values...>) {
+        constexpr auto flat =
+            (std::numeric_limits<std::size_t>::max)(); // NOLINT
+        const auto result =
+            (std::min)({ flat, _archetype::change_stride<Tracked>...,
+                         (contiguous_limit_of<Values>() == 0
+                              ? flat
+                              : contiguous_limit_of<Values>())... });
+        return result == flat ? std::size_t{ 0 } : result;
+    }(Changes{}, Columns{});
+
+template <
+    std_simple_allocator Alloc, bool Plain, typename ActiveWrites,
+    typename... Filters>
+struct _basic_querior_base {
     static_assert(
         (query_filter<Filters, Alloc> && ...),
         "basic_querior filters must satisfy query_filter");
@@ -200,21 +275,31 @@ struct _basic_querior_base {
         std::bool_constant<_query_filter::_has_fetch<
             Filter, _allocator_t<std::byte>, _archetype_t>> {};
 
-    using traits            = internal::query_traits<Filters...>;
-    using filters_type      = traits::filters_type;
-    using component_list    = traits::component_list;
-    using initable_filters  = type_list_filter_t<_has_init, filters_type>;
-    using fetchable_filters = type_list_filter_t<_has_fetch, filters_type>;
-    using nempty_comp_list  = traits::nempty_comp_list;
-    using rnempty_comp_list = traits::rnempty_comp_list;
-    using slice_t           = traits::slice_t;
-    using allocator_type    = _allocator_t<slice_t>;
-    using value_type        = slice_t;
+    using traits             = internal::query_traits<Filters...>;
+    using filters_type       = traits::filters_type;
+    using component_list     = traits::component_list;
+    using changed_components = traits::changed_components;
+    using initable_filters   = type_list_filter_t<_has_init, filters_type>;
+    using fetchable_filters  = type_list_filter_t<_has_fetch, filters_type>;
+    using nempty_comp_list   = traits::nempty_comp_list;
+    using rnempty_comp_list  = traits::rnempty_comp_list;
+    using active_write_values =
+        type_list_convert_t<std::remove_cvref, ActiveWrites>;
+    static constexpr auto col_count  = type_list_size_v<rnempty_comp_list>;
+    static constexpr auto read_count = type_list_size_v<changed_components>;
+    static constexpr bool custom     = type_list_size_v<fetchable_filters> != 0;
+    static constexpr bool is_plain   = Plain && !custom && read_count == 0;
+    using entry_t =
+        entry<typename traits::slice_t, col_count, read_count, custom>;
+    using slice_t =
+        std::conditional_t<is_plain, typename traits::slice_t, entry_t>;
+    using allocator_type = _allocator_t<slice_t>;
+    using value_type     = slice_t;
 
     _basic_querior_base() = default;
 
     template <typename Al = Alloc>
-    _basic_querior_base(const Al& alloc) : slices(alloc) {}
+    explicit _basic_querior_base(const Al& alloc) : slices(alloc) {}
 
     template <typename... Flt>
     ATOM_ATTRS(ATOM_NODISCARD)
@@ -226,16 +311,55 @@ struct _basic_querior_base {
     template <typename... Flt>
     ATOM_ATTRS(ATOM_NODISCARD)
     static bool fetch(
-        type_list<Flt...>, const _archetype_t& archetype,
-        entity_t entity) noexcept {
+        type_list<Flt...>, const _archetype_t& archetype, entity_t entity) {
         return (Flt{}.fetch(archetype, entity) && ...);
     }
 
-    void make(auto& archetypes) {
+    static bool fetch_slice(const void* source, entity_t entity) {
+        return fetch(
+            fetchable_filters{}, *static_cast<const _archetype_t*>(source),
+            entity);
+    }
+
+    void make(auto& archetypes, const void* key = &observer_key<filters_type>) {
         slices.clear();
         for (auto& [_, archetype] : archetypes) {
-            if (init(initable_filters{}, archetype)) {
+            if (!init(initable_filters{}, archetype)) {
+                continue;
+            }
+            if constexpr (is_plain) {
                 slices.emplace_back(archetype);
+            } else {
+                auto& item  = slices.emplace_back(archetype);
+                auto& table = _archetype::change_access::table(archetype);
+                if constexpr (read_count != 0) {
+                    constexpr auto stride =
+                        custom
+                            ? std::size_t{ 1 }
+                            : block_size<changed_components, rnempty_comp_list>;
+                    [&]<typename... Tracked, std::size_t... Is>(
+                        type_list<Tracked...>, std::index_sequence<Is...>) {
+                        ((item.reads.items[Is] = table.template track<Tracked>(
+                              key, stride, archetype.capacity())),
+                         ...);
+                    }(changed_components{},
+                      std::make_index_sequence<read_count>{});
+                }
+                if constexpr (type_list_size_v<active_write_values> != 0) {
+                    [&]<typename... Columns, std::size_t... Is>(
+                        type_list<Columns...>, std::index_sequence<Is...>) {
+                        ((item.writes.items[Is] =
+                              type_list_has_v<active_write_values, Columns>
+                                  ? table.template ensure_column<Columns>()
+                                  : nullptr),
+                         ...);
+                    }(rnempty_comp_list{},
+                      std::make_index_sequence<col_count>{});
+                }
+                if constexpr (custom) {
+                    item.filter = { .source    = &archetype,
+                                    .predicate = &fetch_slice };
+                }
             }
         }
     }
@@ -243,14 +367,18 @@ struct _basic_querior_base {
     _vector_t<slice_t> slices;
 };
 
-template <std_simple_allocator Alloc, bool AutoConstruct, typename... Filters>
-class basic_querior : private _basic_querior_base<Alloc, Filters...> {
-    using _base = _basic_querior_base<Alloc, Filters...>;
+template <
+    std_simple_allocator Alloc, bool AutoConstruct, bool Plain,
+    typename ActiveWrites, typename... Filters>
+class basic_querior :
+    private _basic_querior_base<Alloc, Plain, ActiveWrites, Filters...> {
+    using _base = _basic_querior_base<Alloc, Plain, ActiveWrites, Filters...>;
 
 public:
-    using typename _base::initable_filters;
-    using typename _base::fetchable_filters;
     using typename _base::component_list;
+    using typename _base::fetchable_filters;
+    using typename _base::initable_filters;
+    static constexpr bool is_plain = _base::is_plain;
 
     static_assert(
         (query_filter<Filters, Alloc> && ...),
@@ -274,6 +402,8 @@ public:
 
     basic_querior& operator=(basic_querior&&) = delete;
 
+    ~basic_querior() = default;
+
     /**
      * @brief Rebuilds the cached slices if the world's archetype set changed.
      *
@@ -283,13 +413,15 @@ public:
      * may run at the same time and share a querior therefore only read it.
      */
     template <internal::world World>
-    void sync(World& world) {
+    void sync(
+        World& world,
+        const void* key = &observer_key<typename _base::filters_type>) {
         const auto ver = world_accessor::version(world);
         if (ver == version_) [[likely]] {
             return;
         }
         auto& archetypes = world_accessor::archetypes(world);
-        this->make(archetypes);
+        this->make(archetypes, key);
         version_ = ver;
     }
 
@@ -310,18 +442,19 @@ private:
     std::uint64_t version_{ 0 };
 };
 
-template <typename Alloc, query_filter<Alloc>... Filters>
-class basic_querior<Alloc, false, Filters...> :
-    private _basic_querior_base<Alloc, Filters...> {
-    using _base = _basic_querior_base<Alloc, Filters...>;
+template <typename Alloc, typename ActiveWrites, query_filter<Alloc>... Filters>
+class basic_querior<Alloc, false, false, ActiveWrites, Filters...> :
+    private _basic_querior_base<Alloc, false, ActiveWrites, Filters...> {
+    using _base = _basic_querior_base<Alloc, false, ActiveWrites, Filters...>;
 
 public:
-    using typename _base::initable_filters;
-    using typename _base::fetchable_filters;
     using typename _base::component_list;
+    using typename _base::fetchable_filters;
+    using typename _base::initable_filters;
+    static constexpr bool is_plain = _base::is_plain;
 
     template <internal::world World>
-    basic_querior(World& world) {
+    explicit basic_querior(World& world) : _base(world.get_allocator()) {
         auto& archetypes = world_accessor::archetypes(world);
         this->make(archetypes);
     }
@@ -338,18 +471,26 @@ public:
 
 } // namespace _basic_querior
 
+/*! @endcond */
+
 ATOM_EXPORT template <std_simple_allocator Alloc, typename... Filters>
-using basic_querior = _basic_querior::basic_querior<Alloc, false, Filters...>;
+using basic_querior = _basic_querior::basic_querior<
+    Alloc, false, false,
+    typename internal::query_traits<Filters...>::rnempty_comp_list, Filters...>;
 
 /*! @cond TURN_OFF_DOXYGEN */
 
 namespace internal {
+
 template <typename Query>
 struct is_querior : std::false_type {};
-template <typename Alloc, bool AutoConstruct, typename... Filters>
-struct is_querior<
-    _basic_querior::basic_querior<Alloc, AutoConstruct, Filters...>> :
-    std::true_type {};
+
+template <
+    typename Alloc, bool AutoConstruct, bool Plain, typename ActiveWrites,
+    typename... Filters>
+struct is_querior<_basic_querior::basic_querior<
+    Alloc, AutoConstruct, Plain, ActiveWrites, Filters...>> : std::true_type {};
+
 } // namespace internal
 
 /*! @endcond */

@@ -60,6 +60,10 @@ public:
     ATOM_ATTRS(ATOM_NODISCARD)
     constexpr const entity_t* entities() const noexcept { return *entities_; }
 
+    /// @brief Stable identity of the borrowed archetype while it lives.
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr const void* identity() const noexcept { return size_; }
+
     /// @brief Live slots containing T* for flat columns or T** for blocks.
     ATOM_ATTRS(ATOM_NODISCARD)
     constexpr auto buffers() const noexcept

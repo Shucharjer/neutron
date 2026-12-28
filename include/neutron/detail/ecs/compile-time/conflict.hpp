@@ -29,27 +29,7 @@
 #include "neutron/detail/metafn/size.hpp"
 #include "neutron/detail/utility/macros.hpp"
 
-namespace neutron {
-
-/**
- * @brief Declares that `T&` may be used by several systems at the same time,
- * e.g. because `T` synchronizes internally.
- *
- * Specialize it to `true` like `as_component`. Systems of a stage that may
- * run at the same time may then share `res<T&>` / `global<T&>` (and component
- * `T&`) without being ordered, leaving the synchronization to `T` itself
- * rather than to the order of whole systems.
- */
-ATOM_EXPORT template <typename Ty>
-constexpr bool as_concurrent_safe = false;
-
-template <typename Ty>
-constexpr bool as_concurrent_safe<std::atomic<Ty>> = true;
-
-ATOM_EXPORT template <typename Ty>
-concept concurrent_safe = as_concurrent_safe<std::remove_cvref_t<Ty>>;
-
-namespace internal {
+namespace neutron::internal {
 
 inline constexpr std::size_t no_conflict = static_cast<std::size_t>(-1);
 
@@ -59,7 +39,9 @@ constexpr bool _accesses_conflict =
     std::same_as<typename Lhs::type, typename Rhs::type> &&
     (Lhs::ability == accessibility::write ||
      Rhs::ability == accessibility::write) &&
-    !concurrent_safe<typename Lhs::type>;
+    (!concurrent_safe<typename Lhs::type> ||
+     (Lhs::domain == access_domain::change_tick &&
+      Lhs::ability != Rhs::ability));
 
 template <typename Access, typename Accesses>
 constexpr bool _conflicts_with_any = false;
@@ -400,5 +382,4 @@ consteval bool
     return check_env_conflicts<overlap::active_stages, Envs...>();
 }
 
-} // namespace internal
-} // namespace neutron
+} // namespace neutron::internal

@@ -5,6 +5,7 @@
 #ifndef ATOM_BUILDING_MODULE
     #include <algorithm>
     #include <array>
+    #include <bit>
     #include <concepts>
     #include <cstddef>
     #include <cstdint>
@@ -18,6 +19,7 @@
     #include <tuple>
     #include <type_traits>
     #include <utility>
+    #include <vector>
     #include <version>
 #endif
 #include "neutron/detail/algorithm/branchless_lower_bound.hpp"
@@ -27,6 +29,7 @@
 #include "neutron/detail/containers/small_vector_impl.hpp"
 #include "neutron/detail/ecs/concepts/component.hpp"
 #include "neutron/detail/ecs/concepts/entity.hpp"
+#include "neutron/detail/ecs/core/change_table.hpp"
 #include "neutron/detail/ecs/utility/anchor.hpp"
 #include "neutron/detail/memory/allocate_guard.hpp"
 #include "neutron/detail/memory/using_allocator.hpp"
@@ -91,6 +94,10 @@ inline ATOM_CONSTEXPR_SINCE_CXX26
         return static_cast<T**>(column)[index / limit] + index % limit;
     }
 }
+
+struct change_access {
+    static auto& table(auto& source) noexcept { return source.changes_; }
+};
 
 } // namespace _archetype
 
@@ -455,7 +462,8 @@ public:
           capacity_(that.capacity_), hash_(that.hash_),
           entity2index_(
               that.entity2index_.begin(), that.entity2index_.end(), alloc),
-          index2entity_(that.index2entity_, alloc) {
+          index2entity_(that.index2entity_, alloc),
+          changes_(that.changes_, alloc) {
         _allocate_kinds(that.kinds_);
         size_type copied = 0;
         auto guard       = make_exception_guard([&]() noexcept {
@@ -545,6 +553,51 @@ public:
     constexpr auto size() const noexcept -> const size_type&;
 
     ATOM_ATTRS(ATOM_NODISCARD) constexpr bool empty() const noexcept;
+
+    ATOM_ATTRS(ATOM_NODISCARD)
+    bool changed(hash_t component, entity_t entity) const noexcept {
+        const auto where = entity2index_.find(entity);
+        return where != entity2index_.end() &&
+               changes_.pending(component, where->second);
+    }
+
+    template <component Component>
+    ATOM_ATTRS(ATOM_NODISCARD)
+    bool changed(entity_t entity) const noexcept {
+        return changed(hash_of<std::remove_cvref_t<Component>>(), entity);
+    }
+
+    bool mark_all_changed(hash_t component) noexcept {
+        return changes_.mark(component, 0, size_);
+    }
+
+    template <component Component>
+    bool mark_all_changed() noexcept {
+        return mark_all_changed(hash_of<std::remove_cvref_t<Component>>());
+    }
+
+    void mark_changed_at(hash_t component, size_type row) noexcept {
+        if (row < size_) {
+            changes_.mark(component, row, row + 1);
+        }
+    }
+
+    template <component Component>
+    void mark_changed_at(size_type row) noexcept {
+        mark_changed_at(hash_of<std::remove_cvref_t<Component>>(), row);
+    }
+
+    void mark_changed(hash_t component, entity_t entity) noexcept {
+        const auto where = entity2index_.find(entity);
+        if (where != entity2index_.end()) {
+            mark_changed_at(component, where->second);
+        }
+    }
+
+    template <component Component>
+    void mark_changed(entity_t entity) noexcept {
+        mark_changed(hash_of<std::remove_cvref_t<Component>>(), entity);
+    }
 
     ATOM_ATTRS(ATOM_NODISCARD)
     constexpr auto capacity() const noexcept -> size_type;
@@ -684,6 +737,15 @@ private:
         }(std::make_index_sequence<type_list_size_v<T>>());
     }
 
+    friend struct _archetype::change_access;
+
+    constexpr void _commit_rows(size_type count) noexcept {
+        if (count != 0) {
+            changes_.append(size_, count);
+            size_ += count;
+        }
+    }
+
     ATOM_CONSTEXPR_SINCE_CXX26 void
         _erase_known_index(entity_t entity, size_type index) {
         const auto last_index = size_ - 1;
@@ -696,6 +758,7 @@ private:
             const auto last_entity     = index2entity_[last_index];
             index2entity_[index]       = last_entity;
             entity2index_[last_entity] = index;
+            changes_.erase(index, last_index);
         }
 
         _destroy_prefix(kinds_, last_index);
@@ -710,6 +773,7 @@ private:
     template <typename Buffers, typename Operations>
     ATOM_CONSTEXPR_SINCE_CXX26 void
         _grow(Buffers& next, size_type capacity, const Operations& ops) {
+        changes_.grow(capacity);
         const auto count = next.size();
         size_type copied = 0;
         auto guard       = make_exception_guard([&]() noexcept {
@@ -943,7 +1007,7 @@ private:
         }
 
         target._stage_entity(entity);
-        ++target.size_;
+        target._commit_rows(1);
 
         guard.dismiss();
         auto target_guard =
@@ -989,7 +1053,7 @@ private:
         });
         _emplace_normally();
         guard.dismiss();
-        ++size_;
+        _commit_rows(1);
     }
 
     ATOM_CONSTEXPR_SINCE_CXX26 auto _emplace_normally() {
@@ -1022,7 +1086,7 @@ private:
         });
         _construct_rows(type_list<Components...>{}, 1);
         guard.dismiss();
-        ++size_;
+        _commit_rows(1);
     }
 
     // emplace<...>(range);
@@ -1068,7 +1132,7 @@ private:
                 std::forward<Rng>(range), append, tl,
                 std::forward<BindEntity>(bind_entity),
                 std::forward<UnbindEntity>(unbind_entity));
-            size_ += append;
+            _commit_rows(append);
         } else {
             const auto original_size = size_;
             auto guard               = make_exception_guard(
@@ -1124,7 +1188,7 @@ private:
             sorted{},
             std::forward_as_tuple(std::forward<Components>(comps)...));
         guard.dismiss();
-        ++size_;
+        _commit_rows(1);
     }
 
     template <component... Components, typename Tup>
@@ -1139,7 +1203,7 @@ private:
         });
         _construct_row(type_list<Components...>{}, std::forward<Tup>(vals));
         guard.dismiss();
-        ++size_;
+        _commit_rows(1);
     }
 
     // emplace(range, ...)
@@ -1265,6 +1329,7 @@ private:
     shift_map<entity_t, index_t, 256UL, half_bits<entity_t>, Alloc>
         entity2index_;
     anchor<entity_t, _allocator_t<entity_t>> index2entity_;
+    _archetype::change_table<Alloc> changes_{ alloc_ };
 };
 
 template <unfancy_byte_allocator Alloc>
@@ -1412,7 +1477,8 @@ ATOM_CONSTEXPR_SINCE_CXX20
       capacity_(std::exchange(that.capacity_, 0)),
       hash_(std::exchange(that.hash_, 0)),
       entity2index_(std::move(that.entity2index_)),
-      index2entity_(std::move(that.index2entity_)) {}
+      index2entity_(std::move(that.index2entity_)),
+      changes_(std::move(that.changes_)) {}
 
 template <unfancy_byte_allocator Alloc>
 ATOM_CONSTEXPR_SINCE_CXX26 archetype<Alloc>::~archetype() noexcept {
@@ -1579,6 +1645,7 @@ ATOM_CONSTEXPR_SINCE_CXX26 void archetype<Alloc>::clear() {
     _destroy_prefix(kinds_, 0, size_);
     index2entity_.clear();
     entity2index_.clear();
+    changes_.clear();
     size_ = 0;
 }
 

@@ -50,6 +50,17 @@ template <>
 constexpr bool as_concurrent_safe<counter> = true;
 } // namespace neutron
 
+struct safe_component {
+    using component_concept = component_tag;
+    int value{};
+};
+template <>
+inline constexpr bool neutron::as_concurrent_safe<safe_component> = true;
+void update_safe(query<with<safe_component&>>) {}
+void update_safe_other(query<with<safe_component&>>) {}
+void read_safe_changes(query<changed<safe_component>>) {}
+void read_safe_changes_other(query<changed<safe_component>>) {}
+void watch_position(query<with<const position&>, changed<position>>) {}
 void write_score(res<score&>) {}
 void read_score(res<score>) {}
 void read_const_score(res<const score>) {}
@@ -93,6 +104,19 @@ static_assert(!has_conflict<
               world_desc | add_systems<
                                update, &write_custom_score,
                                { &read_score, after<&write_custom_score> }>>);
+
+static_assert(
+    !has_conflict<world_desc | add_systems<update, &watch_position, &look>>);
+static_assert(
+    !has_conflict<
+        world_desc | add_systems<update, &update_safe, &update_safe_other>>);
+static_assert(
+    !has_conflict<
+        world_desc |
+        add_systems<update, &read_safe_changes, &read_safe_changes_other>>);
+static_assert(
+    has_conflict<
+        world_desc | add_systems<update, &update_safe, &read_safe_changes>>);
 
 // What a system accesses.
 using write_access = system_traits<decltype(system_spec{ &write_score })>;
