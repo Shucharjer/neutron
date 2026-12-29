@@ -253,7 +253,12 @@ void test_worlds_of_a_group_run_every_frame_together() {
                        add_systems<postupdate, &stage_b>;
     thread_pool pool(4);
     payload hooks;
-    auto rt  = make_runtime<a, b>(pool, &hooks);
+    auto rt = make_runtime<a, b>(pool, &hooks);
+    // `global<std::atomic<int>&>` is process-wide and also used by run_env.
+    std::get<0>(global<std::atomic<int>&>{})
+        .store(0, std::memory_order_relaxed);
+    a_stages.store(0, std::memory_order_relaxed);
+    b_stages.store(0, std::memory_order_relaxed);
     run_done = false;
 
     rt.run();

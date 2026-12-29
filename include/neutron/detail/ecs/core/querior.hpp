@@ -193,20 +193,33 @@ struct query_traits {
 
 namespace _basic_querior {
 
+// Non-const so linkers with ICF (e.g. MSVC /OPT:ICF) never fold distinct keys.
 template <typename Identity>
-inline constexpr char observer_key = 0;
+inline char
+    observer_key = // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+    0;
 
-template <std::size_t Count, typename Handle>
-struct handle_table {
-    std::array<Handle, Count> items{};
+template <std::size_t Count>
+struct write_handles {
+    std::array<_archetype::column_state*, Count> writes{};
 };
 
-template <typename Handle>
-struct handle_table<0, Handle> {};
+template <>
+struct write_handles<0> {};
 
-struct no_filter {};
+template <std::size_t Count>
+struct read_handles {
+    std::array<_archetype::observer_state*, Count> reads{};
+};
 
-struct filter_binding {
+template <>
+struct read_handles<0> {};
+
+template <bool Fetch>
+struct filter_slot {};
+
+template <>
+struct filter_slot<true> {
     const void* source{};
     bool (*predicate)(const void*, entity_t){};
 };
@@ -214,14 +227,11 @@ struct filter_binding {
 template <
     typename Storage, std::size_t ColumnCount, std::size_t ReadCount,
     bool Fetch>
-struct entry : Storage {
-    ATOM_NO_UNIQUE_ADDR
-    handle_table<ColumnCount, _archetype::column_state*> writes{};
-    ATOM_NO_UNIQUE_ADDR
-    handle_table<ReadCount, _archetype::observer_state*> reads{};
-    ATOM_NO_UNIQUE_ADDR
-    std::conditional_t<Fetch, filter_binding, no_filter> filter{};
-
+struct ATOM_EMPTY_BASES entry :
+    Storage,
+    write_handles<ColumnCount>,
+    read_handles<ReadCount>,
+    filter_slot<Fetch> {
     using Storage::Storage;
 
     explicit constexpr entry(const Storage& rows) noexcept : Storage(rows) {}
@@ -230,7 +240,7 @@ struct entry : Storage {
     bool fetch(std::size_t row) const
     requires Fetch
     {
-        return filter.predicate(filter.source, this->entities()[row]);
+        return this->predicate(this->source, this->entities()[row]);
     }
 };
 
@@ -339,7 +349,7 @@ struct _basic_querior_base {
                             : block_size<changed_components, rnempty_comp_list>;
                     [&]<typename... Tracked, std::size_t... Is>(
                         type_list<Tracked...>, std::index_sequence<Is...>) {
-                        ((item.reads.items[Is] = table.template track<Tracked>(
+                        ((item.reads[Is] = table.template track<Tracked>(
                               key, stride, archetype.capacity())),
                          ...);
                     }(changed_components{},
@@ -348,7 +358,7 @@ struct _basic_querior_base {
                 if constexpr (type_list_size_v<active_write_values> != 0) {
                     [&]<typename... Columns, std::size_t... Is>(
                         type_list<Columns...>, std::index_sequence<Is...>) {
-                        ((item.writes.items[Is] =
+                        ((item.writes[Is] =
                               type_list_has_v<active_write_values, Columns>
                                   ? table.template ensure_column<Columns>()
                                   : nullptr),
@@ -357,8 +367,8 @@ struct _basic_querior_base {
                       std::make_index_sequence<col_count>{});
                 }
                 if constexpr (custom) {
-                    item.filter = { .source    = &archetype,
-                                    .predicate = &fetch_slice };
+                    item.source    = &archetype;
+                    item.predicate = &fetch_slice;
                 }
             }
         }

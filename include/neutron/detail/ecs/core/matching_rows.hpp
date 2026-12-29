@@ -24,6 +24,28 @@
 
 namespace neutron::_query {
 
+template <bool ConcurrentSafe>
+inline void _store_ticks(
+    _archetype::tick* current, std::size_t first, std::size_t last,
+    _archetype::tick stamp) noexcept {
+    if constexpr (ConcurrentSafe) {
+        for (auto unit = first; unit <= last; ++unit) {
+            std::atomic_ref<_archetype::tick>{ current[unit] }.store(
+                stamp, std::memory_order_relaxed);
+        }
+    } else {
+        std::fill(current + first, current + last + 1, stamp);
+    }
+}
+
+template <bool WithEntity>
+struct entity_slot {};
+
+template <>
+struct entity_slot<true> {
+    const entity_t* entities{};
+};
+
 /// @brief Pre-fetched column tick pointer and monotonic stamp for writes.
 template <typename Component, std::size_t ColumnIndex, bool ConcurrentSafe>
 struct write_slot {
@@ -58,48 +80,29 @@ struct write_slot {
     }
 
     void mark(std::size_t row, std::size_t count) const noexcept {
-        if (current == nullptr || count == 0) {
-            return;
-        }
-        const auto first = row >> shift;
-        const auto last  = (row + count - 1) >> shift;
-        if constexpr (ConcurrentSafe) {
-            for (auto unit = first; unit <= last; ++unit) {
-                std::atomic_ref<_archetype::tick>{ current[unit] }.store(
-                    stamp, std::memory_order_relaxed);
-            }
-        } else {
-            std::fill(current + first, current + last + 1, stamp);
+        if (current != nullptr && count != 0) {
+            _store_ticks<ConcurrentSafe>(
+                current, row >> shift, (row + count - 1) >> shift, stamp);
         }
     }
 
     static void mark_column(
         _archetype::column_state* col, std::size_t row,
         std::size_t count) noexcept {
-        if (count == 0 || col == nullptr || col->current == nullptr) {
-            return;
-        }
-        const auto next_stamp = col->template next_tick<ConcurrentSafe>();
-        const auto first      = row >> shift;
-        const auto last       = (row + count - 1) >> shift;
-        if constexpr (ConcurrentSafe) {
-            for (auto unit = first; unit <= last; ++unit) {
-                std::atomic_ref<_archetype::tick>{ col->current[unit] }.store(
-                    next_stamp, std::memory_order_relaxed);
-            }
-        } else {
-            std::fill(
-                col->current + first, col->current + last + 1, next_stamp);
+        if (count != 0 && col != nullptr && col->current != nullptr) {
+            _store_ticks<ConcurrentSafe>(
+                col->current, row >> shift, (row + count - 1) >> shift,
+                col->template next_tick<ConcurrentSafe>());
         }
     }
 };
 
 template <typename... Slots>
-struct row_writes : Slots... {
+struct ATOM_EMPTY_BASES row_writes : Slots... {
     constexpr row_writes() noexcept = default;
 
     explicit row_writes(const auto& entry) noexcept
-        : Slots(entry.writes.items[Slots::index], entry.size() != 0)... {}
+        : Slots(entry.writes[Slots::index], entry.size() != 0)... {}
 
     constexpr void touch(std::size_t row) const noexcept {
         (Slots::touch(row), ...);
@@ -118,69 +121,12 @@ struct row_writes<> {
     constexpr void mark(std::size_t, std::size_t) const noexcept {}
 };
 
-template <typename Component, std::size_t ObsIndex, std::size_t Stride>
-struct self_write_slot {
-    using value_type                   = std::remove_cvref_t<Component>;
-    static constexpr std::size_t index = ObsIndex;
-    static constexpr std::size_t width = _archetype::change_stride<value_type>;
-    static constexpr auto width_shift =
-        static_cast<unsigned int>(std::countr_zero(width));
-    static constexpr auto stride_shift =
-        static_cast<unsigned int>(std::countr_zero(Stride));
-
-    _archetype::observer_state* obs{};
-    mutable _archetype::tick stamp{};
-
-    constexpr self_write_slot() noexcept = default;
-
-    explicit constexpr self_write_slot(
-        _archetype::observer_state* state) noexcept
-        : obs(state) {}
-
-    void publish(std::size_t row) const noexcept {
-        if (stamp == 0) [[unlikely]] {
-            stamp = obs->column->template next_tick<false>();
-        }
-        const auto unit = row >> width_shift;
-        if constexpr (width > Stride) {
-            auto& pub  = obs->own[unit];
-            pub.input  = pub.visible(obs->column->current[unit]);
-            pub.output = stamp;
-            obs->column->current[unit] = stamp;
-        } else {
-            obs->column->current[unit]     = stamp;
-            obs->seen[row >> stride_shift] = stamp;
-        }
-    }
-};
-
-template <typename DirectWrites, typename... SelfSlots>
-struct combined_writes : DirectWrites, SelfSlots... {
-    constexpr combined_writes() noexcept = default;
-
-    explicit combined_writes(const auto& entry) noexcept
-        : DirectWrites(entry),
-          SelfSlots(entry.reads.items[SelfSlots::index])... {}
-
-    void touch(std::size_t row) const noexcept {
-        DirectWrites::touch(row);
-        (SelfSlots::publish(row), ...);
-    }
-
-    void mark(std::size_t row, std::size_t count) const noexcept {
-        if (count == 0) {
-            return;
-        }
-        DirectWrites::mark(row, count);
-        (SelfSlots::publish(row), ...);
-    }
-};
-
 template <
     typename Component, std::size_t ObsIndex, std::size_t Stride,
     bool SelfWrite = false>
 struct read_cursor {
     using value_type                   = std::remove_cvref_t<Component>;
+    static constexpr bool self_write   = SelfWrite;
     static constexpr std::size_t width = _archetype::change_stride<value_type>;
     static constexpr auto width_shift =
         static_cast<unsigned int>(std::countr_zero(width));
@@ -225,6 +171,7 @@ struct read_cursor<Component, ObsIndex, Stride, true> :
     read_cursor<Component, ObsIndex, Stride, false> {
     using _base = read_cursor<Component, ObsIndex, Stride, false>;
     using _base::_base;
+    static constexpr bool self_write = true;
 
     mutable _archetype::tick stamp{};
 
@@ -251,6 +198,16 @@ struct read_cursor<Component, ObsIndex, Stride, true> :
     }
 };
 
+template <bool HasTracked>
+struct scanner_flags {};
+
+template <>
+struct scanner_flags<true> {
+    mutable bool accepted{ false };
+    bool started_clean{ false };
+    bool all_consumed{ true };
+};
+
 /// @brief Shared scanning state machine for row and chunk iterators.
 template <
     typename Rows, typename Cursors, bool Fetch, std::size_t Stride,
@@ -260,8 +217,10 @@ class cursor_scanner;
 template <
     typename Rows, bool Fetch, std::size_t Stride, bool Blocks,
     typename... Cursors>
-class cursor_scanner<Rows, type_list<Cursors...>, Fetch, Stride, Blocks> :
-    private Cursors... {
+class ATOM_EMPTY_BASES
+    cursor_scanner<Rows, type_list<Cursors...>, Fetch, Stride, Blocks> :
+    private Cursors...,
+    private scanner_flags<sizeof...(Cursors) != 0> {
     static_assert(Stride != 0 && std::has_single_bit(Stride));
     static constexpr bool _has_tracked = sizeof...(Cursors) != 0;
     static constexpr bool _flat_single = Stride == 1 &&
@@ -270,18 +229,10 @@ class cursor_scanner<Rows, type_list<Cursors...>, Fetch, Stride, Blocks> :
     static constexpr bool _tracks_partial =
         sizeof...(Cursors) > 1 || (Fetch && _has_tracked);
 
-    struct _empty_flag {};
-
-    template <typename Cursor>
-    static constexpr bool _is_self_write_cursor =
-        requires(const Cursor& cur, std::size_t row, std::size_t next) {
-            cur.accept_and_publish(row, next);
-        };
-
 protected:
     template <std::size_t... Is>
     cursor_scanner(const Rows& rows, std::index_sequence<Is...>)
-        : Cursors(rows.reads.items[Is])..., rows_(&rows), size_(rows.size()) {
+        : Cursors(rows.reads[Is])..., rows_(&rows), size_(rows.size()) {
         if constexpr (_has_tracked) {
             if (size_ == 0 ||
                 ((Cursors::obs->clock_seen == Cursors::obs->column->clock &&
@@ -290,7 +241,7 @@ protected:
                 row_ = size_;
                 return;
             }
-            started_clean_ = ((Cursors::obs->resume == 0) && ...);
+            this->started_clean = ((Cursors::obs->resume == 0) && ...);
         }
         _skip();
     }
@@ -298,30 +249,21 @@ protected:
     ATOM_ATTRS(ATOM_NODISCARD)
     constexpr std::size_t current_row() const noexcept { return row_; }
 
-    void accept_read() const noexcept {
+    template <bool Publish>
+    void accept() const noexcept {
         if constexpr (_has_tracked) {
-            if (!accepted_) {
+            if (!this->accepted) {
                 const auto next = _next_resume();
-                (Cursors::accept(row_, next), ...);
-                accepted_ = true;
-            }
-        }
-    }
-
-    void accept_deref() const noexcept {
-        if constexpr (_has_tracked) {
-            if (!accepted_) {
-                const auto next = _next_resume();
-                (_accept_one<Cursors>(next), ...);
-                accepted_ = true;
+                (_accept_one<Publish, Cursors>(next), ...);
+                this->accepted = true;
             }
         }
     }
 
     void advance() {
-        accept_read();
+        accept<false>();
         if constexpr (_has_tracked) {
-            accepted_ = false;
+            this->accepted = false;
         }
         if constexpr (Blocks) {
             row_ += Stride - (row_ & (Stride - 1));
@@ -346,9 +288,9 @@ private:
         }
     }
 
-    template <typename Cursor>
+    template <bool Publish, typename Cursor>
     void _accept_one(std::size_t next) const noexcept {
-        if constexpr (_is_self_write_cursor<Cursor>) {
+        if constexpr (Publish && Cursor::self_write) {
             Cursor::accept_and_publish(row_, next);
         } else {
             Cursor::accept(row_, next);
@@ -357,9 +299,9 @@ private:
 
     void _finish_clean() noexcept {
         if constexpr (_has_tracked) {
-            bool complete = started_clean_;
+            bool complete = this->started_clean;
             if constexpr (_tracks_partial) {
-                complete = complete && all_consumed_;
+                complete = complete && this->all_consumed;
             }
             if (complete) {
                 ((Cursors::obs->clock_seen = Cursors::obs->column->clock), ...);
@@ -369,38 +311,38 @@ private:
 
     static std::size_t _advance_clean_flat(
         const _archetype::tick* ATOM_RESTRICT cur,
-        const _archetype::tick* ATOM_RESTRICT seen, std::size_t pos,
+        const _archetype::tick* ATOM_RESTRICT expected, std::size_t pos,
         std::size_t limit) noexcept {
         ++pos;
         while (pos + 4 <= limit) {
-            const auto d0 = cur[pos] ^ seen[pos];
-            const auto d1 = cur[pos + 1] ^ seen[pos + 1];
-            const auto d2 = cur[pos + 2] ^ seen[pos + 2];
-            const auto d3 = cur[pos + 3] ^ seen[pos + 3];
+            const auto d0 = cur[pos] ^ expected[pos];
+            const auto d1 = cur[pos + 1] ^ expected[pos + 1];
+            const auto d2 = cur[pos + 2] ^ expected[pos + 2];
+            const auto d3 = cur[pos + 3] ^ expected[pos + 3];
             if (((d0 | d1) | (d2 | d3)) != 0) {
                 break;
             }
             pos += 4;
         }
-        while (pos < limit && cur[pos] == seen[pos]) {
+        while (pos < limit && cur[pos] == expected[pos]) {
             ++pos;
         }
         return pos;
     }
 
     void _skip_flat_single() {
-        const auto* ATOM_RESTRICT cur  = (Cursors::current, ...);
-        const auto* ATOM_RESTRICT seen = (Cursors::seen, ...);
+        const auto* ATOM_RESTRICT cur      = (Cursors::current, ...);
+        const auto* ATOM_RESTRICT expected = (Cursors::seen, ...);
         while (row_ < size_) {
-            if (cur[row_] == seen[row_]) {
-                row_ = _advance_clean_flat(cur, seen, row_, size_);
+            if (cur[row_] == expected[row_]) {
+                row_ = _advance_clean_flat(cur, expected, row_, size_);
                 if (row_ >= size_) {
                     break;
                 }
             }
             if constexpr (Fetch) {
                 if (!rows_->fetch(row_)) {
-                    all_consumed_ = false;
+                    this->all_consumed = false;
                     ++row_;
                     continue;
                 }
@@ -426,7 +368,7 @@ private:
             }
             if constexpr (sizeof...(Cursors) > 1) {
                 if ((Cursors::pending(row_) || ...)) {
-                    all_consumed_ = false;
+                    this->all_consumed = false;
                 }
             }
             row_ += Stride;
@@ -442,7 +384,7 @@ private:
             if constexpr (Fetch) {
                 if (!rows_->fetch(row_)) {
                     if constexpr (_tracks_partial) {
-                        all_consumed_ = false;
+                        this->all_consumed = false;
                     }
                     ++row_;
                     continue;
@@ -464,174 +406,158 @@ private:
     const Rows* rows_;
     std::size_t size_;
     std::size_t row_{ 0 };
-    ATOM_NO_UNIQUE_ADDR
-    mutable std::conditional_t<_has_tracked, bool, _empty_flag> accepted_{};
-    ATOM_NO_UNIQUE_ADDR
-    std::conditional_t<_has_tracked, bool, _empty_flag> started_clean_{};
-    ATOM_NO_UNIQUE_ADDR
-    std::conditional_t<_tracks_partial, bool, _empty_flag> all_consumed_{ [] {
-        if constexpr (_tracks_partial) {
-            return true;
-        } else {
-            return _empty_flag{};
-        }
-    }() };
+};
+
+template <typename Iter, typename Rows>
+class scanner_view :
+    public std::ranges::view_interface<scanner_view<Iter, Rows>> {
+public:
+    using iterator = Iter;
+
+    explicit constexpr scanner_view(const Rows& rows) noexcept : rows_(&rows) {}
+
+    ATOM_ATTRS(ATOM_NODISCARD)
+    iterator begin() const { return iterator{ *rows_ }; }
+
+    ATOM_ATTRS(ATOM_NODISCARD)
+    constexpr std::default_sentinel_t end() const noexcept { return {}; }
+
+private:
+    const Rows* rows_;
 };
 
 template <
     typename Rows, typename Cursors, bool Fetch, std::size_t Stride,
     bool Blocks>
-class matching_rows;
+class matching_row_iterator;
 
 template <
     typename Rows, bool Fetch, std::size_t Stride, bool Blocks,
     typename... Cursors>
-class matching_rows<Rows, type_list<Cursors...>, Fetch, Stride, Blocks> :
-    public std::ranges::view_interface<
-        matching_rows<Rows, type_list<Cursors...>, Fetch, Stride, Blocks>> {
+class matching_row_iterator<
+    Rows, type_list<Cursors...>, Fetch, Stride, Blocks> :
+    private cursor_scanner<Rows, type_list<Cursors...>, Fetch, Stride, Blocks> {
     using _scanner =
         cursor_scanner<Rows, type_list<Cursors...>, Fetch, Stride, Blocks>;
 
 public:
-    class iterator : private _scanner {
-    public:
-        using value_type       = std::size_t;
-        using difference_type  = std::ptrdiff_t;
-        using iterator_concept = std::input_iterator_tag;
+    using value_type       = std::size_t;
+    using difference_type  = std::ptrdiff_t;
+    using iterator_concept = std::input_iterator_tag;
 
-        explicit iterator(const Rows& rows)
-            : _scanner(rows, std::index_sequence_for<Cursors...>{}) {}
-
-        ATOM_ATTRS(ATOM_NODISCARD)
-        value_type operator*() const noexcept {
-            this->accept_read();
-            return this->current_row();
-        }
-
-        iterator& operator++() {
-            this->advance();
-            return *this;
-        }
-
-        void operator++(int) { ++*this; }
-
-        ATOM_ATTRS(ATOM_NODISCARD)
-        friend constexpr bool operator==(
-            const iterator& current, std::default_sentinel_t) noexcept {
-            return current.at_end();
-        }
-    };
-
-    explicit constexpr matching_rows(const Rows& rows) noexcept
-        : rows_(&rows) {}
+    explicit matching_row_iterator(const Rows& rows)
+        : _scanner(rows, std::index_sequence_for<Cursors...>{}) {}
 
     ATOM_ATTRS(ATOM_NODISCARD)
-    iterator begin() const { return iterator{ *rows_ }; }
+    value_type operator*() const noexcept {
+        this->template accept<true>();
+        return this->current_row();
+    }
+
+    matching_row_iterator& operator++() {
+        this->advance();
+        return *this;
+    }
+
+    void operator++(int) { ++*this; }
 
     ATOM_ATTRS(ATOM_NODISCARD)
-    constexpr std::default_sentinel_t end() const noexcept { return {}; }
-
-private:
-    const Rows* rows_;
+    friend constexpr bool operator==(
+        const matching_row_iterator& current,
+        std::default_sentinel_t) noexcept {
+        return current.at_end();
+    }
 };
 
-/// @brief Filtered row view binding columns, cursors and writes directly.
+template <
+    typename Rows, typename Cursors, bool Fetch, std::size_t Stride,
+    bool Blocks>
+using matching_rows = scanner_view<
+    matching_row_iterator<Rows, Cursors, Fetch, Stride, Blocks>, Rows>;
+
+/// @brief Filtered row iterator binding columns, cursors and writes directly.
 template <
     bool WithEntity, typename Rows, typename Cursors, typename DirectWrites,
     bool Fetch, std::size_t Stride, component... Components>
-class filtered_row_view;
+class filtered_row_iterator;
 
 template <
     bool WithEntity, typename Rows, typename... Cursors, typename DirectWrites,
     bool Fetch, std::size_t Stride, component... Components>
-class filtered_row_view<
+class ATOM_EMPTY_BASES filtered_row_iterator<
     WithEntity, Rows, type_list<Cursors...>, DirectWrites, Fetch, Stride,
     Components...> :
-    public std::ranges::view_interface<filtered_row_view<
-        WithEntity, Rows, type_list<Cursors...>, DirectWrites, Fetch, Stride,
-        Components...>> {
+    private cursor_scanner<Rows, type_list<Cursors...>, Fetch, Stride, false>,
+    private DirectWrites,
+    private entity_slot<WithEntity> {
     using _scanner =
         cursor_scanner<Rows, type_list<Cursors...>, Fetch, Stride, false>;
-
-    struct _no_entities {};
-    using _entities =
-        std::conditional_t<WithEntity, const entity_t*, _no_entities>;
 
 public:
     using value_type = std::conditional_t<
         WithEntity, std::tuple<entity_t, Components...>,
         std::tuple<Components...>>;
+    using difference_type  = std::ptrdiff_t;
+    using iterator_concept = std::input_iterator_tag;
 
-    class iterator : private _scanner {
-    public:
-        using value_type       = filtered_row_view::value_type;
-        using difference_type  = std::ptrdiff_t;
-        using iterator_concept = std::input_iterator_tag;
+    explicit filtered_row_iterator(const Rows& rows)
+        : _scanner(rows, std::index_sequence_for<Cursors...>{}),
+          DirectWrites(rows) {
+        if constexpr (WithEntity) {
+            this->entities = rows.entities();
+        }
+        for (std::size_t idx = 0; idx < columns_.size(); ++idx) {
+            columns_[idx] = *rows.buffers()[idx];
+        }
+    }
 
-        explicit iterator(const Rows& rows)
-            : _scanner(rows, std::index_sequence_for<Cursors...>{}),
-              writes_(rows) {
+    ATOM_ATTRS(ATOM_NODISCARD)
+    value_type operator*() const noexcept(
+        (std::is_nothrow_constructible_v<
+             Components, std::remove_cvref_t<Components>&> &&
+         ...)) {
+        const auto row = this->current_row();
+        this->template accept<true>();
+        DirectWrites::touch(row);
+        return [this, row]<std::size_t... Is>(std::index_sequence<Is...>) {
             if constexpr (WithEntity) {
-                entities_ = rows.entities();
+                return value_type(
+                    this->entities[row],
+                    *_archetype::_row<std::remove_cvref_t<Components>>(
+                        columns_[Is], row)...);
+            } else {
+                return value_type(
+                    *_archetype::_row<std::remove_cvref_t<Components>>(
+                        columns_[Is], row)...);
             }
-            for (std::size_t idx = 0; idx < columns_.size(); ++idx) {
-                columns_[idx] = *rows.buffers()[idx];
-            }
-        }
+        }(std::index_sequence_for<Components...>{});
+    }
 
-        ATOM_ATTRS(ATOM_NODISCARD)
-        value_type operator*() const noexcept(
-            (std::is_nothrow_constructible_v<
-                 Components, std::remove_cvref_t<Components>&> &&
-             ...)) {
-            const auto row = this->current_row();
-            this->accept_deref();
-            writes_.touch(row);
-            return [this, row]<std::size_t... Is>(std::index_sequence<Is...>) {
-                if constexpr (WithEntity) {
-                    return value_type(
-                        entities_[row],
-                        *_archetype::_row<std::remove_cvref_t<Components>>(
-                            columns_[Is], row)...);
-                } else {
-                    return value_type(
-                        *_archetype::_row<std::remove_cvref_t<Components>>(
-                            columns_[Is], row)...);
-                }
-            }(std::index_sequence_for<Components...>{});
-        }
+    filtered_row_iterator& operator++() {
+        this->advance();
+        return *this;
+    }
 
-        iterator& operator++() {
-            this->advance();
-            return *this;
-        }
-
-        void operator++(int) { ++*this; }
-
-        ATOM_ATTRS(ATOM_NODISCARD)
-        friend constexpr bool operator==(
-            const iterator& current, std::default_sentinel_t) noexcept {
-            return current.at_end();
-        }
-
-    private:
-        ATOM_NO_UNIQUE_ADDR DirectWrites writes_;
-        ATOM_NO_UNIQUE_ADDR _entities entities_{};
-        std::array<void*, sizeof...(Components)> columns_{};
-    };
-
-    explicit constexpr filtered_row_view(const Rows& rows) noexcept
-        : rows_(&rows) {}
+    void operator++(int) { ++*this; }
 
     ATOM_ATTRS(ATOM_NODISCARD)
-    iterator begin() const { return iterator{ *rows_ }; }
-
-    ATOM_ATTRS(ATOM_NODISCARD)
-    constexpr std::default_sentinel_t end() const noexcept { return {}; }
+    friend constexpr bool operator==(
+        const filtered_row_iterator& current,
+        std::default_sentinel_t) noexcept {
+        return current.at_end();
+    }
 
 private:
-    const Rows* rows_;
+    std::array<void*, sizeof...(Components)> columns_{};
 };
+
+template <
+    bool WithEntity, typename Rows, typename Cursors, typename DirectWrites,
+    bool Fetch, std::size_t Stride, component... Components>
+using filtered_row_view = scanner_view<
+    filtered_row_iterator<
+        WithEntity, Rows, Cursors, DirectWrites, Fetch, Stride, Components...>,
+    Rows>;
 
 } // namespace neutron::_query
 

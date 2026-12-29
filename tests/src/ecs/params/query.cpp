@@ -34,6 +34,13 @@ static_assert(
     std::same_as<
         decltype(std::declval<write_query::slice_t>().template chunk<0>(0)),
         std::span<int>>);
+static_assert(sizeof(read_query::slice_t) == sizeof(slice<int>));
+static_assert(
+    sizeof(query<with<const int&>, changed<int>>) == 2 * sizeof(void*));
+static_assert(
+    sizeof(view<const int&>) == sizeof(void*) + sizeof(std::ptrdiff_t));
+static_assert(
+    sizeof(eview<const int&>) == (2 * sizeof(void*)) + sizeof(std::ptrdiff_t));
 
 template <std::size_t Limit>
 struct gpu_column {

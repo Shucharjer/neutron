@@ -82,33 +82,18 @@ struct make_read_cursors<
         AllowSelfWrite && type_list_has_v<WritableValues, Tracked>>...>;
 };
 
-template <
-    typename Changed, typename WritableValues, std::size_t Stride,
-    typename DirectWrites,
-    typename Indices = std::make_index_sequence<type_list_size_v<Changed>>>
-struct make_combined_writes;
+template <typename... Filters>
+inline constexpr bool is_filtered_v =
+    type_list_size_v<
+        typename internal::query_traits<Filters...>::changed_components> != 0 ||
+    (_query_filter::_has_fetch<Filters, std::allocator<std::byte>> || ...);
 
-template <
-    typename... Tracked, typename WritableValues, std::size_t Stride,
-    typename DirectWrites, std::size_t... Is>
-struct make_combined_writes<
-    type_list<Tracked...>, WritableValues, Stride, DirectWrites,
-    std::index_sequence<Is...>> {
-    template <typename Comp, std::size_t Index>
-    using _self_list = std::conditional_t<
-        type_list_has_v<WritableValues, Comp>,
-        type_list<self_write_slot<Comp, Index, Stride>>, type_list<>>;
+template <bool HasPlain>
+struct plain_slot {};
 
-    template <typename List>
-    struct _bind;
-
-    template <typename... Slots>
-    struct _bind<type_list<Slots...>> {
-        using type = combined_writes<DirectWrites, Slots...>;
-    };
-
-    using type =
-        _bind<type_list_cat_t<type_list<>, _self_list<Tracked, Is>...>>::type;
+template <>
+struct plain_slot<true> {
+    bool plain{ true };
 };
 
 template <auto Sys, typename... Caches>
@@ -136,64 +121,12 @@ struct _storage_filter {
     using type = Filter;
 };
 
-template <component_like... Args>
-struct _storage_filter<with<Args...>> {
-    using _expanded =
-        type_list_recurse_expose_t<bundle, with<Args...>, neutron::same_cvref>;
-
-    template <typename>
-    struct _impl;
-    template <component... Components>
-    struct _impl<with<Components...>> {
-        using type = with<std::remove_cvref_t<Components>...>;
-    };
-
-    using type = _impl<_expanded>::type;
-};
-
-template <component_like... Args>
-struct _storage_filter<without<Args...>> {
-    using _expanded = type_list_recurse_expose_t<
-        bundle, without<Args...>, neutron::same_cvref>;
-
-    template <typename>
-    struct _impl;
-    template <component... Components>
-    struct _impl<without<Components...>> {
-        using type = without<std::remove_cvref_t<Components>...>;
-    };
-
-    using type = _impl<_expanded>::type;
-};
-
-template <component_like... Args>
-struct _storage_filter<withany<Args...>> {
-    using _expanded = type_list_recurse_expose_t<
-        bundle, withany<Args...>, neutron::same_cvref>;
-
-    template <typename>
-    struct _impl;
-    template <component... Components>
-    struct _impl<withany<Components...>> {
-        using type = withany<std::remove_cvref_t<Components>...>;
-    };
-
-    using type = _impl<_expanded>::type;
-};
-
-template <component_like... Args>
-struct _storage_filter<changed<Args...>> {
-    using _expanded = type_list_recurse_expose_t<
-        bundle, changed<Args...>, neutron::same_cvref>;
-
-    template <typename>
-    struct _impl;
-    template <component... Components>
-    struct _impl<changed<Components...>> {
-        using type = changed<std::remove_cvref_t<Components>...>;
-    };
-
-    using type = _impl<_expanded>::type;
+template <typename Filter>
+requires _is_with_like<Filter>::value
+struct _storage_filter<Filter> {
+    using type = type_list_convert_t<
+        std::remove_cvref,
+        type_list_recurse_expose_t<bundle, Filter, neutron::same_cvref>>;
 };
 
 } // namespace _query
@@ -224,25 +157,25 @@ struct _is_empty_query_tuple<_query::query_tuple<Sys>> : std::true_type {};
 struct _untracked {};
 
 template <bool WithEntity, typename Writes, component... Components>
-class _view_base {
-    struct _no_entities {};
-    using _entities =
-        std::conditional_t<WithEntity, const entity_t*, _no_entities>;
-    using _slice = slice<std::remove_cvref_t<Components>...>;
+class ATOM_EMPTY_BASES _view_base :
+    private Writes,
+    private _query::entity_slot<WithEntity> {
+    using _entities = _query::entity_slot<WithEntity>;
+    using _slice    = slice<std::remove_cvref_t<Components>...>;
 
 public:
     using value_type = std::conditional_t<
         WithEntity, std::tuple<entity_t, Components...>,
         std::tuple<Components...>>;
 
-    class iterator {
+    class ATOM_EMPTY_BASES iterator : private Writes, private _entities {
         friend class _view_base;
 
         constexpr iterator(
-            Writes writes, _entities entities,
+            Writes writes, _entities entity_ptr,
             std::array<void*, sizeof...(Components)> columns,
             std::ptrdiff_t row) noexcept
-            : writes_(writes), entities_(entities), columns_(columns),
+            : Writes(writes), _entities(entity_ptr), columns_(columns),
               row_(row) {}
 
     public:
@@ -261,11 +194,11 @@ public:
             return [this]<std::size_t... Is>(std::index_sequence<Is...>) {
                 const auto row = static_cast<size_type>(row_);
                 if constexpr (!std::same_as<Writes, _untracked>) {
-                    writes_.touch(row);
+                    Writes::touch(row);
                 }
                 if constexpr (WithEntity) {
                     return value_type(
-                        entities_[row],
+                        this->entities[row],
                         *_archetype::_row<std::remove_cvref_t<Components>>(
                             columns_[Is], row)...);
                 } else {
@@ -335,16 +268,14 @@ public:
         }
 
     private:
-        ATOM_NO_UNIQUE_ADDR Writes writes_{};
-        ATOM_NO_UNIQUE_ADDR _entities entities_{};
         std::array<void*, sizeof...(Components)> columns_{};
         difference_type row_{};
     };
 
     explicit _view_base(const _slice& rows, Writes writes = {}) noexcept
-        : writes_(writes), size_(static_cast<std::ptrdiff_t>(rows.size())) {
+        : Writes(writes), size_(static_cast<std::ptrdiff_t>(rows.size())) {
         if constexpr (WithEntity) {
-            entities_ = rows.entities();
+            this->entities = rows.entities();
         }
         for (std::size_t i = 0; i < columns_.size(); ++i) {
             columns_[i] = *rows.buffers()[i];
@@ -352,11 +283,13 @@ public:
     }
 
     constexpr iterator begin() const noexcept {
-        return { writes_, entities_, columns_, 0 };
+        return { static_cast<const Writes&>(*this),
+                 static_cast<const _entities&>(*this), columns_, 0 };
     }
 
     constexpr iterator end() const noexcept {
-        return { writes_, entities_, columns_, size_ };
+        return { static_cast<const Writes&>(*this),
+                 static_cast<const _entities&>(*this), columns_, size_ };
     }
 
     ATOM_ATTRS(ATOM_NODISCARD)
@@ -365,8 +298,6 @@ public:
     }
 
 private:
-    ATOM_NO_UNIQUE_ADDR Writes writes_{};
-    ATOM_NO_UNIQUE_ADDR _entities entities_{};
     std::array<void*, sizeof...(Components)> columns_{};
     std::ptrdiff_t size_{};
 };
@@ -389,19 +320,17 @@ public:
  * @brief Access-controlled component buffers selected by a query.
  */
 ATOM_EXPORT template <component... Components>
-class query_slice {
+class ATOM_EMPTY_BASES query_slice :
+    private _basic_querior::write_handles<
+        (_query::writable<Components>::value || ...) ? sizeof...(Components)
+                                                     : 0> {
     using _raw_slice     = slice<std::remove_cvref_t<Components>...>;
     using component_list = type_list<Components...>;
-    using _writes        = _query::make_row_writes_t<component_list>;
     static constexpr std::size_t _col_count = sizeof...(Components);
     static constexpr bool _has_writes =
-        !std::same_as<_writes, _query::row_writes<>>;
-
-    struct _no_writes {};
-    using _write_handles = std::conditional_t<
-        _has_writes,
-        _basic_querior::handle_table<_col_count, _archetype::column_state*>,
-        _no_writes>;
+        (_query::writable<Components>::value || ...);
+    using _write_base =
+        _basic_querior::write_handles<_has_writes ? _col_count : 0>;
 
     template <typename T>
     using element_type = std::conditional_t<
@@ -459,7 +388,7 @@ private:
         using element = element_type<comp>;
         if constexpr (!std::is_const_v<element>) {
             _query::write_slot<comp, Index, concurrent_safe<comp>>::mark_column(
-                writes_.items[Index], row, count);
+                this->writes[Index], row, count);
         }
     }
 
@@ -480,21 +409,24 @@ private:
     explicit constexpr query_slice(
         const _basic_querior::entry<_raw_slice, _col_count, ReadCount, Fetch>&
             rows) noexcept
-        : slice_(rows) {
-        if constexpr (_has_writes) {
-            writes_ = rows.writes;
-        }
-    }
+        : _write_base([&rows]() noexcept -> _write_base {
+              if constexpr (_has_writes) {
+                  return static_cast<const _write_base&>(rows);
+              } else {
+                  return {};
+              }
+          }()),
+          slice_(rows) {}
 
     template <typename...>
     friend class query;
 
     _raw_slice slice_;
-    ATOM_NO_UNIQUE_ADDR _write_handles writes_{};
 };
 
 ATOM_EXPORT template <typename... Filters>
-class query {
+class ATOM_EMPTY_BASES query :
+    private _query::plain_slot<!_query::is_filtered_v<Filters...>> {
     using _traits         = internal::query_traits<Filters...>;
     using _default_writes = _traits::rnempty_comp_list;
 
@@ -537,7 +469,7 @@ public:
             querior) noexcept
         : data_(querior.slices().data()), size_(querior.size()) {
         if constexpr (!_filtered) {
-            plain_ = _basic_querior::basic_querior<
+            this->plain = _basic_querior::basic_querior<
                 Alloc, Construct, Plain, ActiveWrites,
                 QueriorFilters...>::is_plain;
         }
@@ -549,7 +481,7 @@ private:
     static constexpr auto _col_count  = type_list_size_v<rnempty_comp_list>;
     static constexpr auto _read_count = type_list_size_v<changed_components>;
     static constexpr bool _fetch    = type_list_size_v<fetchable_filters> != 0;
-    static constexpr bool _filtered = _fetch || _read_count != 0;
+    static constexpr bool _filtered = _query::is_filtered_v<Filters...>;
     using _storage                  = _traits::slice_t;
     using _rows =
         _basic_querior::entry<_storage, _col_count, _read_count, _fetch>;
@@ -570,14 +502,6 @@ private:
         changed_components, _writable_values, _scan_stride, false>::type;
     using _row_cursors = _query::make_read_cursors<
         changed_components, _writable_values, _scan_stride, true>::type;
-    using _chunk_writes = std::conditional_t<
-        _filtered,
-        typename _query::make_combined_writes<
-            changed_components, _writable_values, _scan_stride,
-            _direct_writes>::type,
-        _all_writes>;
-
-    struct _always_entries {};
 
 public:
     ATOM_ATTRS(ATOM_NODISCARD)
@@ -593,19 +517,19 @@ public:
     ATOM_ATTRS(ATOM_NODISCARD)
     auto entities() const noexcept {
         if constexpr (!_filtered) {
-            return _project_slices([](const _storage& rows) noexcept {
-                       return std::span<const entity_t>{ rows.entities(),
-                                                         rows.size() };
+            return _project_slices([](const _storage* rows) noexcept {
+                       return std::span<const entity_t>{ rows->entities(),
+                                                         rows->size() };
                    }) |
                    std::views::join;
         } else {
-            return _project_entries([](const _rows& rows) noexcept {
+            return _project_entries([](const _rows* rows) noexcept {
                        return _query::matching_rows<
                                   _rows, _read_only_cursors, _fetch,
-                                  _scan_stride, false>{ rows } |
+                                  _scan_stride, false>{ *rows } |
                               std::views::transform(
                                   [entities =
-                                       rows.entities()](std::size_t row) {
+                                       rows->entities()](std::size_t row) {
                                       return entities[row];
                                   });
                    }) |
@@ -619,15 +543,15 @@ public:
     requires(type_list_size_v<nempty_comp_list> != 0)
     {
         if constexpr (!_filtered) {
-            return _project_with_writes([](const _storage& rows,
+            return _project_with_writes([](const _storage* rows,
                                            _all_writes writes) noexcept {
                        return _unfiltered_chunks<WithArchetype>(rows, writes);
                    }) |
                    std::views::join;
         } else {
-            return _project_entries([](const _rows& rows) noexcept {
+            return _project_entries([](const _rows* rows) noexcept {
                        return _filtered_chunks<WithArchetype>(
-                           rows, _chunk_writes{ rows });
+                           rows, _direct_writes{ *rows });
                    }) |
                    std::views::join;
         }
@@ -638,17 +562,24 @@ public:
     requires(!_filtered)
     {
         return std::views::iota(std::size_t{}, size_) |
-               std::views::transform(
-                   [data = data_, plain = plain_](std::size_t index) noexcept {
-                       if (plain) {
-                           return slice_t{ static_cast<const _storage*>(
-                               data)[index] };
-                       }
-                       return slice_t{ static_cast<const _rows*>(data)[index] };
-                   });
+               std::views::transform([data = data_, plain = this->plain](
+                                         std::size_t index) noexcept {
+                   if (plain) {
+                       return slice_t{ static_cast<const _storage*>(
+                           data)[index] };
+                   }
+                   return slice_t{ static_cast<const _rows*>(data)[index] };
+               });
     }
 
 private:
+    static const _storage* _storage_at(
+        const void* data, bool is_plain, std::size_t index) noexcept {
+        return is_plain ? (static_cast<const _storage*>(data) + index)
+                        : static_cast<const _storage*>(
+                              static_cast<const _rows*>(data) + index);
+    }
+
     template <bool WithArchetype>
     static auto _make_chunk_item(
         const _storage& rows, std::size_t row, std::size_t count) noexcept {
@@ -662,45 +593,44 @@ private:
 
     template <bool WithArchetype>
     static auto
-        _unfiltered_chunks(const _storage& rows, _all_writes writes) noexcept {
+        _unfiltered_chunks(const _storage* rows, _all_writes writes) noexcept {
         if constexpr (_raw_stride == 0) {
-            const std::size_t blocks = rows.size() == 0 ? 0 : 1;
+            const std::size_t blocks = rows->size() == 0 ? 0 : 1;
             return std::views::iota(std::size_t{}, blocks) |
-                   std::views::transform([&rows, writes](std::size_t) noexcept {
-                       const auto count = rows.size();
+                   std::views::transform([rows, writes](std::size_t) noexcept {
+                       const auto count = rows->size();
                        writes.mark(0, count);
-                       return _make_chunk_item<WithArchetype>(rows, 0, count);
+                       return _make_chunk_item<WithArchetype>(*rows, 0, count);
                    });
         } else {
             constexpr auto shift =
                 static_cast<unsigned int>(std::countr_zero(_raw_stride));
             const std::size_t blocks =
-                rows.size() == 0 ? 0 : 1 + ((rows.size() - 1) >> shift);
+                rows->size() == 0 ? 0 : 1 + ((rows->size() - 1) >> shift);
             return std::views::iota(std::size_t{}, blocks) |
-                   std::views::transform([&rows,
-                                          writes](std::size_t block) noexcept {
-                       const auto row = block << static_cast<unsigned int>(
-                                            std::countr_zero(_raw_stride));
-                       const auto count =
-                           (std::min)(_raw_stride, rows.size() - row);
-                       writes.mark(row, count);
-                       return _make_chunk_item<WithArchetype>(rows, row, count);
-                   });
+                   std::views::transform(
+                       [rows, writes](std::size_t block) noexcept {
+                           const auto row = block << shift;
+                           const auto count =
+                               (std::min)(_raw_stride, rows->size() - row);
+                           writes.mark(row, count);
+                           return _make_chunk_item<WithArchetype>(
+                               *rows, row, count);
+                       });
         }
     }
 
     template <bool WithArchetype>
     static auto
-        _filtered_chunks(const _rows& rows, _chunk_writes writes) noexcept {
+        _filtered_chunks(const _rows* rows, _direct_writes writes) noexcept {
         return _query::matching_rows<
-                   _rows, _read_only_cursors, _fetch, _scan_stride, true>{
-            rows
-        } | std::views::transform([&rows, writes](std::size_t row) noexcept {
+                   _rows, _row_cursors, _fetch, _scan_stride, true>{ *rows } |
+               std::views::transform([rows, writes](std::size_t row) noexcept {
                    const auto count =
                        (std::min)(_scan_stride - (row & (_scan_stride - 1)),
-                                  rows.size() - row);
+                                  rows->size() - row);
                    writes.mark(row, count);
-                   return _make_chunk_item<WithArchetype>(rows, row, count);
+                   return _make_chunk_item<WithArchetype>(*rows, row, count);
                });
     }
 
@@ -709,29 +639,29 @@ private:
         constexpr bool with_entity = std::same_as<View, eview_t>;
         if constexpr (!_filtered) {
             if constexpr (type_list_size_v<_writable> == 0) {
-                return _project_slices([](const _storage& rows) noexcept {
-                           return View{ rows };
+                return _project_slices([](const _storage* rows) noexcept {
+                           return View{ *rows };
                        }) |
                        std::views::join;
             } else {
-                return _project_with_writes([](const _storage& rows,
+                return _project_with_writes([](const _storage* rows,
                                                _all_writes writes) noexcept {
                            return
                                [&]<typename... Columns>(type_list<Columns...>) {
                                    return _view_base<
                                        with_entity, _all_writes, Columns...>{
-                                       rows, writes
+                                       *rows, writes
                                    };
                                }(nempty_comp_list{});
                        }) |
                        std::views::join;
             }
         } else {
-            return _project_entries([](const _rows& rows) noexcept {
+            return _project_entries([](const _rows* rows) noexcept {
                        return [&]<typename... Columns>(type_list<Columns...>) {
                            return _query::filtered_row_view<
                                with_entity, _rows, _row_cursors, _direct_writes,
-                               _fetch, _scan_stride, Columns...>{ rows };
+                               _fetch, _scan_stride, Columns...>{ *rows };
                        }(nempty_comp_list{});
                    }) |
                    std::views::join;
@@ -742,30 +672,22 @@ private:
     template <typename Fn>
     auto _project_slices(Fn fn) const noexcept {
         return std::views::iota(std::size_t{}, size_) |
-               std::views::transform([data = data_, plain = plain_,
+               std::views::transform([data = data_, plain = this->plain,
                                       fn](std::size_t index) noexcept {
-                   const auto& rows =
-                       plain ? static_cast<const _storage*>(data)[index]
-                             : static_cast<const _storage&>(
-                                   static_cast<const _rows*>(data)[index]);
-                   return fn(rows);
+                   return fn(_storage_at(data, plain, index));
                });
     }
 
     template <typename Fn>
     auto _project_with_writes(Fn fn) const noexcept {
         return std::views::iota(std::size_t{}, size_) |
-               std::views::transform([data = data_, plain = plain_,
+               std::views::transform([data = data_, plain = this->plain,
                                       fn](std::size_t index) noexcept {
-                   const auto& rows =
-                       plain ? static_cast<const _storage*>(data)[index]
-                             : static_cast<const _storage&>(
-                                   static_cast<const _rows*>(data)[index]);
                    const auto writes =
                        plain ? _all_writes{}
                              : _all_writes{ static_cast<const _rows*>(
                                    data)[index] };
-                   return fn(rows, writes);
+                   return fn(_storage_at(data, plain, index), writes);
                });
     }
 
@@ -774,20 +696,12 @@ private:
         return std::views::iota(std::size_t{}, size_) |
                std::views::transform(
                    [data = data_, fn](std::size_t index) noexcept {
-                       return fn(static_cast<const _rows*>(data)[index]);
+                       return fn(static_cast<const _rows*>(data) + index);
                    });
     }
 
     const void* data_{};
     std::size_t size_{};
-    ATOM_NO_UNIQUE_ADDR
-    std::conditional_t<_filtered, _always_entries, bool> plain_{ [] {
-        if constexpr (_filtered) {
-            return _always_entries{};
-        } else {
-            return true;
-        }
-    }() };
 };
 
 template <typename... Filters>
