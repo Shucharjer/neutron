@@ -28,6 +28,17 @@ ATOM_EXPORT namespace execution {
 
     using namespace stdexec;
 
+    #if defined(ATOM_BUILDING_MODULE) && !defined(_LIBCPP_VERSION)
+    using ::std::execution::par;
+    using ::std::execution::par_unseq;
+    using ::std::execution::parallel_policy;
+    using ::std::execution::parallel_unsequenced_policy;
+    using ::std::execution::seq;
+    using ::std::execution::sequenced_policy;
+    using ::std::execution::unseq;
+    using ::std::execution::unsequenced_policy;
+    #endif
+
     struct scheduler_t {};
 
 } // namespace execution

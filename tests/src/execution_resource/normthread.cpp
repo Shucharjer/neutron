@@ -40,7 +40,7 @@ void test_sender_completes_on_normthread() {
 
 } // namespace
 
-extern "C++" int test_execution_resources_normthread() {
+extern "C++" int test_execution_resource_normthread() {
     test_sender_completes_on_normthread();
     return neutecs_test::result();
 }

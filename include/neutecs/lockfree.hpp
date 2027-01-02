@@ -11,6 +11,7 @@
     #include "neutecs/detail/lockfree/inplace_mpsc_buffer.hpp"
     #include "neutecs/detail/lockfree/inplace_mpsc_queue.hpp"
     #include "neutecs/detail/lockfree/inplace_spsc_queue.hpp"
+    #include "neutecs/detail/lockfree/intrusive_lifo_queue.hpp"
     #include "neutecs/detail/lockfree/intrusive_mpsc_queue.hpp"
     #include "neutecs/detail/lockfree/intrusive_queue.hpp"
     #include "neutecs/detail/lockfree/intrusive_spsc_queue.hpp"

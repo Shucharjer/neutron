@@ -48,7 +48,7 @@ void test_sender_completes_on_thread_pinned_to_last_cpu() {
 
 } // namespace
 
-extern "C++" int test_execution_resources_affinity_thread() {
+extern "C++" int test_execution_resource_affinity_thread() {
     test_sender_completes_on_thread_pinned_to_last_cpu();
     return neutecs_test::result();
 }
