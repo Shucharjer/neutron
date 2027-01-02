@@ -8,7 +8,7 @@
     #include <utility>
 #endif
 
-#include "neutron/reflection.hpp"
+#include "neutecs/reflection.hpp"
 
 namespace test_types {
 
@@ -32,7 +32,7 @@ using alias = record;
 
 template <typename Ty>
 void print_name(const char* label) {
-    std::cout << label << ": " << neutron::name_of<Ty>() << '\n';
+    std::cout << label << ": " << neutecs::name_of<Ty>() << '\n';
 }
 
 int main() {

@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
@@ -11,9 +11,9 @@
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/detail/lockfree/inplace_mpmc_queue.hpp>
+    #include <neutecs/detail/lockfree/inplace_mpmc_queue.hpp>
 #endif
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #include "require.hpp"
 
 namespace {
@@ -26,7 +26,7 @@ void wait_for(const std::atomic<bool>& flag) noexcept {
 }
 
 void test_an_empty_queue_cannot_be_popped() {
-    neutron::inplace_mpmc_queue<int, 4> queue;
+    neutecs::inplace_mpmc_queue<int, 4> queue;
     int value = -1;
 
     require_false(queue.try_pop(value));
@@ -35,7 +35,7 @@ void test_an_empty_queue_cannot_be_popped() {
 
 void test_single_element_can_be_popped() {
     constexpr auto expected = 42;
-    neutron::inplace_mpmc_queue<int, 4> queue;
+    neutecs::inplace_mpmc_queue<int, 4> queue;
     int value = 0;
 
     require(queue.try_push(expected));
@@ -46,7 +46,7 @@ void test_single_element_can_be_popped() {
 }
 
 void test_a_full_queue_rejects_a_push() {
-    neutron::inplace_mpmc_queue<int, 4> queue;
+    neutecs::inplace_mpmc_queue<int, 4> queue;
 
     for (int index = 0; index != 4; ++index) {
         require(queue.try_push(index));
@@ -57,7 +57,7 @@ void test_a_full_queue_rejects_a_push() {
 
 void test_values_are_popped_in_order_across_wraparound() {
     constexpr int iterations = 20;
-    neutron::inplace_mpmc_queue<int, 4> queue;
+    neutecs::inplace_mpmc_queue<int, 4> queue;
     int value    = 0;
     bool ordered = true;
 
@@ -71,7 +71,7 @@ void test_values_are_popped_in_order_across_wraparound() {
 }
 
 void test_remaining_elements_are_destroyed() {
-    neutron::inplace_mpmc_queue<std::string, 4> queue;
+    neutecs::inplace_mpmc_queue<std::string, 4> queue;
 
     require(queue.try_push(std::string(64, 'a')));
     require(queue.try_push(std::string(64, 'b')));
@@ -95,7 +95,7 @@ struct alignas(128) tracked_value {
 void test_inplace_lifetime_and_discard() {
     tracked_value result(-1);
     {
-        neutron::inplace_mpmc_queue<tracked_value, 2> queue;
+        neutecs::inplace_mpmc_queue<tracked_value, 2> queue;
         require(queue.empty());
         require(queue.capacity() == 2);
         require(queue.try_push(11));
@@ -115,7 +115,7 @@ void test_inplace_lifetime_and_discard() {
 }
 
 void test_failed_push_preserves_move_only_argument() {
-    neutron::inplace_mpmc_queue<std::unique_ptr<int>, 2> queue;
+    neutecs::inplace_mpmc_queue<std::unique_ptr<int>, 2> queue;
     require(queue.try_push(std::make_unique<int>(1)));
     require(queue.try_push(std::make_unique<int>(2)));
     auto value = std::make_unique<int>(3);
@@ -173,7 +173,7 @@ struct concurrent_throwing_value {
 
 void test_concurrent_cancellations_preserve_successful_values() {
     constexpr std::size_t value_count = 1024;
-    neutron::inplace_mpmc_queue<concurrent_throwing_value, 2> queue;
+    neutecs::inplace_mpmc_queue<concurrent_throwing_value, 2> queue;
     std::array<std::atomic<unsigned>, value_count> seen{};
     std::atomic<std::size_t> consumed = 0;
     std::atomic<bool> started         = false;
@@ -224,7 +224,7 @@ void test_concurrent_cancellations_preserve_successful_values() {
 }
 
 void test_construction_failure_does_not_block_the_queue() {
-    neutron::inplace_mpmc_queue<throwing_value, 4> queue;
+    neutecs::inplace_mpmc_queue<throwing_value, 4> queue;
     throwing_value result(0);
     for (int attempt = 0; attempt != 8; ++attempt) {
         bool caught = false;
@@ -247,7 +247,7 @@ void test_construction_failure_does_not_block_the_queue() {
 }
 
 void test_assignment_failure_releases_the_slot() {
-    neutron::inplace_mpmc_queue<throwing_value, 2> queue;
+    neutecs::inplace_mpmc_queue<throwing_value, 2> queue;
     throwing_value result(0);
     require(queue.try_push(throwing_value::rejected_assignment));
     require(queue.try_push(8));
@@ -279,7 +279,7 @@ struct delayed_value {
 };
 
 void test_unpublished_value_is_not_consumed() {
-    neutron::inplace_mpmc_queue<delayed_value, 2> queue;
+    neutecs::inplace_mpmc_queue<delayed_value, 2> queue;
     std::atomic<bool> entered = false;
     std::atomic<bool> resume  = false;
     std::jthread producer([&] {
@@ -298,7 +298,7 @@ void test_unpublished_value_is_not_consumed() {
 }
 
 void test_waiting_push_completes_after_a_pop() {
-    neutron::inplace_mpmc_queue<int, 2> queue;
+    neutecs::inplace_mpmc_queue<int, 2> queue;
     require(queue.try_push(1));
     require(queue.try_push(2));
     std::atomic<bool> started = false;
@@ -338,7 +338,7 @@ struct delayed_assignment {
 };
 
 void test_claimed_value_is_not_overwritten() {
-    neutron::inplace_mpmc_queue<delayed_assignment, 2> queue;
+    neutecs::inplace_mpmc_queue<delayed_assignment, 2> queue;
     require(queue.try_push(1));
     require(queue.try_push(2));
     std::atomic<bool> entered = false;
@@ -372,7 +372,7 @@ void test_multiple_producers_and_consumers_handle_each_value_once() {
     constexpr std::size_t value_count    = 4096;
     constexpr std::size_t total_count    = producer_count * value_count;
 
-    neutron::inplace_mpmc_queue<std::size_t, Capacity> queue;
+    neutecs::inplace_mpmc_queue<std::size_t, Capacity> queue;
     std::array<std::atomic<unsigned>, total_count> seen{};
     std::atomic<std::size_t> consumed = 0;
     std::atomic<bool> started         = false;
@@ -445,5 +445,5 @@ extern "C++" int test_lockfree_inplace_mpmc_queue() {
         test_multiple_producers_and_consumers_handle_each_value_once<64>();
     }
     ATOM_CATCH(...) { require(false); }
-    return neutron_test::result();
+    return neutecs_test::result();
 }

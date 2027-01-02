@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <cstddef>
     #include <type_traits>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 template <typename A, typename B>
 using smaller = std::bool_constant<(sizeof(A) < sizeof(B))>;
@@ -38,5 +38,5 @@ extern "C++" int test_metafn_sort() {
                       sized_type<2, 0>, sized_type<2, 1>,
                       sized_type<3, 0>, sized_type<3, 1>>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

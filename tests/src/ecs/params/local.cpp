@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/ecs.hpp>
-    #include <neutron/print.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/print.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -16,7 +16,7 @@ using enum stage;
 } // namespace
 
 template <>
-inline constexpr bool ::neutron::as_component<int> = true;
+inline constexpr bool ::neutecs::as_component<int> = true;
 
 namespace {
 
@@ -50,5 +50,5 @@ void test_local_state_persists_across_constructions() {
 
 extern "C++" int test_ecs_params_local() {
     test_local_state_persists_across_constructions();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

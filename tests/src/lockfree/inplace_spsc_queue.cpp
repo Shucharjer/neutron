@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <atomic>
@@ -8,7 +8,7 @@
     #include <string>
     #include <thread>
     #include <utility>
-    #include <neutron/detail/lockfree/inplace_spsc_queue.hpp>
+    #include <neutecs/detail/lockfree/inplace_spsc_queue.hpp>
 #endif
 #include "require.hpp"
 
@@ -21,19 +21,19 @@ concept push_backable = requires(Queue& queue, Args&&... args) {
 
 template <std::size_t Size>
 concept valid_size =
-    requires { typename neutron::inplace_spsc_queue<int, Size>; };
+    requires { typename neutecs::inplace_spsc_queue<int, Size>; };
 
 // push_back constructs in place and respects move-only types.
-static_assert(push_backable<neutron::inplace_spsc_queue<int, 4>, int>);
+static_assert(push_backable<neutecs::inplace_spsc_queue<int, 4>, int>);
 static_assert(push_backable<
-              neutron::inplace_spsc_queue<std::string, 4>, const std::string&>);
+              neutecs::inplace_spsc_queue<std::string, 4>, const std::string&>);
 static_assert(push_backable<
-              neutron::inplace_spsc_queue<std::string, 4>, std::size_t, char>);
+              neutecs::inplace_spsc_queue<std::string, 4>, std::size_t, char>);
 static_assert(push_backable<
-              neutron::inplace_spsc_queue<std::unique_ptr<int>, 4>,
+              neutecs::inplace_spsc_queue<std::unique_ptr<int>, 4>,
               std::unique_ptr<int>>);
 static_assert(!push_backable<
-              neutron::inplace_spsc_queue<std::unique_ptr<int>, 4>,
+              neutecs::inplace_spsc_queue<std::unique_ptr<int>, 4>,
               const std::unique_ptr<int>&>);
 
 // The capacity must be a non-zero power of two.
@@ -44,7 +44,7 @@ static_assert(!valid_size<3>);
 
 void test_single_element_can_be_popped() {
     constexpr auto expected = 42;
-    neutron::inplace_spsc_queue<int, 4> queue;
+    neutecs::inplace_spsc_queue<int, 4> queue;
     require(queue.empty());
 
     queue.push_back(expected);
@@ -60,7 +60,7 @@ void test_single_element_can_be_popped() {
 void test_every_slot_is_usable() {
     constexpr std::size_t size   = 8;
     constexpr std::size_t rounds = 5;
-    neutron::inplace_spsc_queue<std::size_t, size> queue;
+    neutecs::inplace_spsc_queue<std::size_t, size> queue;
     std::size_t pushed = 0;
     std::size_t popped = 0;
 
@@ -90,7 +90,7 @@ void test_every_slot_is_usable() {
 void test_move_only_values_are_moved_in() {
     // Exactly full, so push_back never waits.
     constexpr int capacity = 2;
-    neutron::inplace_spsc_queue<std::unique_ptr<int>, capacity> queue;
+    neutecs::inplace_spsc_queue<std::unique_ptr<int>, capacity> queue;
     auto value = std::make_unique<int>(2);
 
     queue.push_back(std::make_unique<int>(1));
@@ -109,7 +109,7 @@ void test_destructor_destroys_remaining_values() {
     constexpr int count = 3;
     const auto value    = std::make_shared<int>(0);
     {
-        neutron::inplace_spsc_queue<std::shared_ptr<int>, 4> queue;
+        neutecs::inplace_spsc_queue<std::shared_ptr<int>, 4> queue;
         // Move the indices across the slot boundary before filling.
         for (int i = 0; i != count; ++i) {
             queue.push_back(value);
@@ -129,7 +129,7 @@ void test_values_cross_threads_in_order() {
     constexpr std::size_t value_count = 1 << 20;
     // A tiny queue forces both ends to wait on each other.
     constexpr std::size_t capacity = 8;
-    neutron::inplace_spsc_queue<std::size_t, capacity> queue;
+    neutecs::inplace_spsc_queue<std::size_t, capacity> queue;
     std::atomic<bool> in_order = true;
 
     std::jthread consumer([&] {
@@ -162,5 +162,5 @@ extern "C++" int test_lockfree_inplace_spsc_queue() {
     test_move_only_values_are_moved_in();
     test_destructor_destroys_remaining_values();
     test_values_cross_threads_in_order();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

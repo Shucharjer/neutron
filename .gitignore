@@ -9,4 +9,4 @@ AGENTS.md
 build
 compile_commands.json
 CMakeUserPresets.json
-single_header/neutron.hpp.in
+single_header/neutecs.hpp.in

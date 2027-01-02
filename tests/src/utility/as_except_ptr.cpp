@@ -1,8 +1,8 @@
 #include <cerrno>
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <exception>
@@ -12,11 +12,11 @@ import neutron;
     #include <system_error>
     #include <type_traits>
     #include <utility>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -154,5 +154,5 @@ extern "C++" int test_utility_as_except_ptr() {
     test_derived_exception_is_catchable_through_base();
     test_custom_type_is_rethrown();
     test_builtin_and_library_values_are_rethrown();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

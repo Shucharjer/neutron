@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <string>
     #include <type_traits>
-    #include <neutron/type_traits.hpp>
+    #include <neutecs/type_traits.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -210,5 +210,5 @@ extern "C++" int test_type_traits_member_function_traits() {
     test_void_fn_calls_noexcept_members();
     test_void_fn_forwards_multiple_arguments();
     test_static_fn_calls_void_members();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

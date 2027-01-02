@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <string>
     #include <tuple>
     #include <type_traits>
     #include <utility>
-    #include <neutron/tuple.hpp>
+    #include <neutecs/tuple.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -120,5 +120,5 @@ extern "C++" int test_tuple_rmcvref_first() {
     test_rvalue_tuple_moves_the_element_out();
     test_forwarding_tuple_forwards_its_references();
     test_shared_tuple_element_is_found();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

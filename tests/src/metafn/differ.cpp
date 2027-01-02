@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_differ() {
     // True only when the lists share no element.
@@ -15,5 +15,5 @@ extern "C++" int test_metafn_differ() {
     static_assert(!type_list_all_differs_from_v<
                   type_list<int, char>, type_list<double, char>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

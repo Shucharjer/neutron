@@ -1,17 +1,17 @@
-#include <neutron/macros.hpp>
+#include <neutecs/macros.hpp>
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <memory>
     #include <string>
     #include <vector>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -173,4 +173,4 @@ static_assert(!trivially_relocatible<holds_string>);
 
 } // namespace
 
-extern "C++" int test_concepts_trivially_relocatible() { return neutron_test::result(); }
+extern "C++" int test_concepts_trivially_relocatible() { return neutecs_test::result(); }

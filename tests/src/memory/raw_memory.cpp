@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <array>
     #include <cstddef>
     #include <string>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -98,4 +98,4 @@ static_assert(value_constructed_n == array_t{});
 
 } // namespace
 
-extern "C++" int test_memory_raw_memory() { return neutron_test::result(); }
+extern "C++" int test_memory_raw_memory() { return neutecs_test::result(); }

@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
@@ -9,13 +9,13 @@
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/fstream.hpp>
+    #include <neutecs/fstream.hpp>
 #endif
 #include "require.hpp"
 #include "temp_file.hpp"
 
-using namespace neutron;
-using neutron_test::temp_file;
+using namespace neutecs;
+using neutecs_test::temp_file;
 
 namespace {
 
@@ -178,7 +178,7 @@ void test_overwriting_keeps_the_size() {
 void test_formatted_round_trip() {
     const temp_file file("fms");
     fmstream stream(file.path(), in_out_trunc);
-    stream << 4 << ' ' << "neutron";
+    stream << 4 << ' ' << "neutecs";
     stream.seekg(0);
     int value = 0;
     std::string word;
@@ -186,17 +186,17 @@ void test_formatted_round_trip() {
     stream >> value >> word;
 
     require(value == 4);
-    require(word == "neutron");
+    require(word == "neutecs");
 }
 
 void test_flush_exposes_the_exact_content() {
     const temp_file file("fms");
     fmstream stream(file.path(), in_out_trunc, tiny_window);
-    stream << "neutron";
+    stream << "neutecs";
 
     stream.flush();
 
-    require(read_all(file) == "neutron");
+    require(read_all(file) == "neutecs");
 }
 
 void test_move_keeps_the_position() {
@@ -235,5 +235,5 @@ extern "C++" int test_fstream_fmstream() {
     test_flush_exposes_the_exact_content();
     test_move_keeps_the_position();
     test_app_and_trunc_together_set_failbit();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

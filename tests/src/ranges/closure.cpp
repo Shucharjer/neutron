@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <list>
@@ -10,11 +10,11 @@ import neutron;
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/ranges.hpp>
+    #include <neutecs/ranges.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -308,5 +308,5 @@ extern "C++" int test_ranges_closure() {
     test_pipe_accepts_rvalue_ranges_and_views();
     test_closure_pipe_closure();
     test_closure_mixes_with_std_adaptors();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

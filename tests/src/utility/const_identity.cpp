@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <cstddef>
@@ -8,11 +8,11 @@ import neutron;
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -207,5 +207,5 @@ extern "C++" int test_utility_const_identity() {
     test_swap_exchanges_values();
     test_assign_replaces_the_value();
     test_works_as_pair_key_in_vector();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

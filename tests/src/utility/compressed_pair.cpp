@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <compare>
     #include <concepts>
@@ -10,11 +10,11 @@ import neutron;
     #include <tuple>
     #include <type_traits>
     #include <utility>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -486,5 +486,5 @@ extern "C++" int test_utility_compressed_pair() {
     test_make_compressed_pair_unwraps_reference_wrapper();
     test_make_compressed_pair_decays_arguments();
     test_deduction_guide_decays_arguments();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

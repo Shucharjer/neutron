@@ -1,18 +1,18 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <exception>
     #include <memory>
     #include <stdexcept>
     #include <type_traits>
-    #include <neutron/ecs.hpp>
-    #include <neutron/execution.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/execution.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 using alloc_t = std::allocator<std::byte>;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
@@ -260,5 +260,5 @@ extern "C++" int test_ecs_params_stop_request() {
     test_later_stages_are_not_cancelled();
     test_a_request_does_not_outlive_its_run();
     test_systems_may_share_it_unordered();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

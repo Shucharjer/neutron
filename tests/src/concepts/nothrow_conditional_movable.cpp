@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <memory>
     #include <string>
     #include <vector>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -84,4 +84,4 @@ static_assert(nothrow_conditional_move_constrctible<const nothrow_copy_only>);
 
 } // namespace
 
-extern "C++" int test_concepts_nothrow_conditional_movable() { return neutron_test::result(); }
+extern "C++" int test_concepts_nothrow_conditional_movable() { return neutecs_test::result(); }

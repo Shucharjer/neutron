@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <memory_resource>
     #include <type_traits>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 constexpr int fixed_rate                       = 60;
 constexpr int extension_rate                   = 30;
@@ -32,7 +32,7 @@ struct malformed_param {};
 struct custom_rate {};
 struct custom_requirement {};
 
-namespace neutron {
+namespace neutecs {
 template <>
 struct param_spec<custom_param> :
     param_spec_base<
@@ -52,7 +52,7 @@ template <>
 struct system_requirement_traits<custom_rate> {
     static constexpr int tick_rate = extension_rate;
 };
-} // namespace neutron
+} // namespace neutecs
 
 void empty_system() noexcept {}
 void read_system(query<with<const position&>>, res<score>, global<const int&>) {
@@ -140,4 +140,4 @@ static_assert(std::same_as<
               bundled_query::component_list,
               bundled_query::cached_querior_type::component_list>);
 
-extern "C++" int test_ecs_compile_time_system_traits() { return neutron_test::result(); }
+extern "C++" int test_ecs_compile_time_system_traits() { return neutecs_test::result(); }

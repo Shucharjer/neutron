@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <type_traits>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_erase() {
     // Erases elements matching a predicate.
@@ -23,5 +23,5 @@ extern "C++" int test_metafn_erase() {
                       type_list<int, char, double>, type_list<char, double>>,
                   type_list<int>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

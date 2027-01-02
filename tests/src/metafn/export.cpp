@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
     #include <variant>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_export() {
     // Collects the arguments of matching specializations; others are dropped.
@@ -32,5 +32,5 @@ extern "C++" int test_metafn_export() {
                 value_list, type_list<value_list<1, 2>, int, value_list<3>>>,
             value_list<1, 2, 3>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

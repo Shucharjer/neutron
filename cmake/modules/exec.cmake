@@ -45,14 +45,14 @@ function(exec_dir dir prefix output_dir as_test strip_output)
   endforeach()
 endfunction()
 
-function(neutron_test_suite dir output_dir library)
+function(neutecs_test_suite dir output_dir library)
   file(GLOB_RECURSE sources CONFIGURE_DEPENDS RELATIVE ${dir}/src ${dir}/src/*.cpp)
   list(REMOVE_ITEM sources main.cpp)
-  add_executable(neutron_tests ${dir}/src/main.cpp)
-  target_link_libraries(neutron_tests PRIVATE ${library})
-  target_include_directories(neutron_tests PRIVATE ${dir}/include ${output_dir})
-  set_target_properties(neutron_tests PROPERTIES
-    CXX_SCAN_FOR_MODULES ${NEUTRON_BUILD_MODULE}
+  add_executable(neutecs_tests ${dir}/src/main.cpp)
+  target_link_libraries(neutecs_tests PRIVATE ${library})
+  target_include_directories(neutecs_tests PRIVATE ${dir}/include ${output_dir})
+  set_target_properties(neutecs_tests PROPERTIES
+    CXX_SCAN_FOR_MODULES ${NEUTECS_BUILD_MODULE}
     RUNTIME_OUTPUT_DIRECTORY ${output_dir})
 
   set(catalog "")
@@ -61,7 +61,7 @@ function(neutron_test_suite dir output_dir library)
     string(MAKE_C_IDENTIFIER "test_${name}" entry)
     string(REPLACE "/" "." name "${name}")
     string(APPEND catalog "TEST_CASE(\"${name}\", ${entry})\n")
-    if(NEUTRON_BUILD_MODULE AND src_file IN_LIST ARGN)
+    if(NEUTECS_BUILD_MODULE AND src_file IN_LIST ARGN)
       # A source cannot become a module unit conditionally, so it is included
       # by a generated one.
       set(unit_file ${CMAKE_CURRENT_BINARY_DIR}/module_units/${src_file})
@@ -70,32 +70,32 @@ function(neutron_test_suite dir output_dir library)
         "module;\n"
         "// Macros, which modules do not export.\n"
         "#include <cstddef> // offsetof\n"
-        "#include \"neutron/detail/utility/macros.hpp\"\n"
+        "#include \"neutecs/detail/utility/macros.hpp\"\n"
         "#if ATOM_HAS_REFLECTION\n"
         "    #include <meta>\n"
         "#else\n"
-        "    #include \"neutron/detail/reflection/legacy/user_macros.hpp\"\n"
+        "    #include \"neutecs/detail/reflection/legacy/user_macros.hpp\"\n"
         "#endif\n"
-        "module neutron;\n"
+        "module neutecs;\n"
         "import std;\n"
         "#include \"${dir}/src/${src_file}\"\n")
       file(GENERATE OUTPUT ${unit_file} CONTENT "${unit_content}")
-      target_sources(neutron_tests PRIVATE ${unit_file})
+      target_sources(neutecs_tests PRIVATE ${unit_file})
       set_property(SOURCE ${unit_file} APPEND PROPERTY COMPILE_OPTIONS
                    $<$<CXX_COMPILER_ID:GNU>:-Wno-subobject-linkage>)
     else()
-      target_sources(neutron_tests PRIVATE ${dir}/src/${src_file})
+      target_sources(neutecs_tests PRIVATE ${dir}/src/${src_file})
     endif()
   endforeach()
   file(GENERATE OUTPUT ${output_dir}/test_cases.inc CONTENT "${catalog}")
-  add_test(NAME neutron_tests COMMAND neutron_tests)
-  set_tests_properties(neutron_tests PROPERTIES TIMEOUT 180)
+  add_test(NAME neutecs_tests COMMAND neutecs_tests)
+  set_tests_properties(neutecs_tests PROPERTIES TIMEOUT 180)
 endfunction()
 
 # Sources that must not compile. Each one is a target excluded from the
 # build, and a test that builds it: the test passes if the build fails with a
 # diagnostic matching the regular expression on the first line of the source,
-# `// expect: <regex>`. MODULES: the sources import the `neutron` module.
+# `// expect: <regex>`. MODULES: the sources import the `neutecs` module.
 function(exec_fail_dir dir prefix)
   cmake_parse_arguments(ARG "MODULES" "" "LIBS" ${ARGN})
 
@@ -122,7 +122,7 @@ function(exec_fail_dir dir prefix)
     # Builds of one tree must not run at the same time.
     set_tests_properties(${exec_name} PROPERTIES
       PASS_REGULAR_EXPRESSION "${expect}"
-      RESOURCE_LOCK neutron_build_tree
+      RESOURCE_LOCK neutecs_build_tree
       TIMEOUT 120
     )
   endforeach()

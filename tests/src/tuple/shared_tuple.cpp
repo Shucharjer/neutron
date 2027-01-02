@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <cstdint>
@@ -8,11 +8,11 @@ import neutron;
     #include <tuple>
     #include <type_traits>
     #include <utility>
-    #include <neutron/tuple.hpp>
+    #include <neutecs/tuple.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -230,5 +230,5 @@ extern "C++" int test_tuple_shared_tuple() {
     test_single_element_tuple();
     test_trailing_elements_are_value_initialized();
     test_structured_bindings_refer_to_the_elements();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

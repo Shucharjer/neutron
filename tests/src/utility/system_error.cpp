@@ -1,13 +1,13 @@
 #include <cerrno>
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstring>
     #include <optional>
     #include <system_error>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 #if defined(_WIN32)
@@ -16,7 +16,7 @@ import neutron;
     #endif
 #endif
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -79,5 +79,5 @@ extern "C++" int test_utility_system_error() {
     test_throw_system_error_carries_code_and_message();
     test_last_system_error_reads_the_platform_error();
     test_throw_last_system_error_carries_code_and_message();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

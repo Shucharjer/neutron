@@ -1,19 +1,19 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <atomic>
     #include <cstddef>
     #include <memory>
     #include <tuple>
-    #include <neutron/ecs.hpp>
-    #include <neutron/execution.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/execution.hpp>
 #endif
 #include "require.hpp"
 #include "thread_pool.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 struct upload_position {
     using component_concept = gpu_component_tag;
@@ -21,7 +21,7 @@ struct upload_position {
 };
 
 template <>
-struct neutron::contiguous_limit<upload_position> {
+struct neutecs::contiguous_limit<upload_position> {
     static constexpr std::size_t value = 4;
 };
 
@@ -332,5 +332,5 @@ extern "C++" int test_ecs_params_construct_query() {
     test_parallel_change_observers();
     test_partial_tracking();
     test_descriptor_uploads_only_written_chunk();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

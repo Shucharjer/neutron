@@ -1,11 +1,11 @@
 // Pass values from one thread to another through a lock-free queue.
 #include <thread>
-#include <neutron/lockfree.hpp>
-#include <neutron/print.hpp>
+#include <neutecs/lockfree.hpp>
+#include <neutecs/print.hpp>
 
 int main() {
     constexpr int count = 1000;
-    neutron::spsc_queue<int> queue(64); // grows on demand
+    neutecs::spsc_queue<int> queue(64); // grows on demand
 
     std::jthread producer([&queue] {
         for (int value = 1; value <= count; ++value) {
@@ -23,5 +23,5 @@ int main() {
         queue.pop_front();
         ++received;
     }
-    neutron::println("sum: {}", sum);
+    neutecs::println("sum: {}", sum);
 }

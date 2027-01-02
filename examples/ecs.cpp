@@ -6,9 +6,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include <neutron/ecs.hpp>
-#include <neutron/execution.hpp>
-#include <neutron/print.hpp>
+#include <neutecs/ecs.hpp>
+#include <neutecs/execution.hpp>
+#include <neutecs/print.hpp>
 
 #ifdef _WIN32
     #ifndef NOMINMAX
@@ -23,7 +23,7 @@
     #include <unistd.h>
 #endif
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -541,7 +541,7 @@ void render_board(
     if (ctrl.alt_screen) {
         std::cout << "\x1b[H";
     }
-    println("=== Neutron ECS Coin Collector ({} Hz) ==={}", tick_hz, eol);
+    println("=== Neutecs ECS Coin Collector ({} Hz) ==={}", tick_hz, eol);
     println(
         "HP: {} | Score: {}/{} | Tick: {}{}", game.hp, game.score,
         game.target_score, game.ticks, eol);

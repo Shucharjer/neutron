@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <string>
     #include <tuple>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_rebind() {
     // Moves the arguments into another template.
@@ -18,5 +18,5 @@ extern "C++" int test_metafn_rebind() {
                       std::tuple, type_list<int, char, double, std::string>>,
                   std::tuple<int, char, double, std::string>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

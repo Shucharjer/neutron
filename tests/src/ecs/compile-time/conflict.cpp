@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <atomic>
@@ -7,11 +7,11 @@
     #include <memory>
     #include <tuple>
     #include <type_traits>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -32,30 +32,30 @@ struct score {
 
 struct score_writer {};
 
-namespace neutron {
+namespace neutecs {
 template <>
 struct param_spec<score_writer> :
     param_spec_base<
         false,
         data_access<access_domain::resource, request_accessibility<score&>>> {};
-} // namespace neutron
+} // namespace neutecs
 
 /// Synchronizes itself, so systems may write it at the same time.
 struct counter {
     std::atomic<int> value = 0;
 };
 
-namespace neutron {
+namespace neutecs {
 template <>
 constexpr bool as_concurrent_safe<counter> = true;
-} // namespace neutron
+} // namespace neutecs
 
 struct safe_component {
     using component_concept = component_tag;
     int value{};
 };
 template <>
-inline constexpr bool neutron::as_concurrent_safe<safe_component> = true;
+inline constexpr bool neutecs::as_concurrent_safe<safe_component> = true;
 void update_safe(query<with<safe_component&>>) {}
 void update_safe_other(query<with<safe_component&>>) {}
 void read_safe_changes(query<changed<safe_component>>) {}
@@ -231,5 +231,5 @@ void test_worlds_without_conflicts_run_together() {
 
 extern "C++" int test_ecs_compile_time_conflict() {
     test_worlds_without_conflicts_run_together();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,26 +1,26 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <map>
     #include <ranges>
     #include <type_traits>
     #include <vector>
-    #include <neutron/ranges.hpp>
+    #include <neutecs/ranges.hpp>
 #endif
 #include "require.hpp"
 
-// Declarations added to neutron::ranges::views are visible through the alias.
-namespace neutron::ranges::views {
+// Declarations added to neutecs::ranges::views are visible through the alias.
+namespace neutecs::ranges::views {
 namespace {
 constexpr int alias_probe = 42;
 } // namespace
-} // namespace neutron::ranges::views
+} // namespace neutecs::ranges::views
 
 namespace {
 
-namespace nv  = neutron::views;
-namespace nrv = neutron::ranges::views;
+namespace nv  = neutecs::views;
+namespace nrv = neutecs::ranges::views;
 
 /// Address comparison through a function to avoid -Wtautological-compare.
 template <typename Ty>
@@ -63,5 +63,5 @@ void test_alias_adaptor_iterates_keys() {
 
 extern "C++" int test_ranges_views_alias() {
     test_alias_adaptor_iterates_keys();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

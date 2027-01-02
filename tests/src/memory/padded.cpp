@@ -1,7 +1,7 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <atomic>
     #include <bit>
@@ -9,11 +9,11 @@ import neutron;
     #include <cstdint>
     #include <thread>
     #include <type_traits>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -135,5 +135,5 @@ extern "C++" int test_memory_padded() {
     test_array_elements_are_one_line_apart();
     test_base_is_at_the_same_address_and_copied();
     test_counters_on_separate_lines_count_concurrently();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

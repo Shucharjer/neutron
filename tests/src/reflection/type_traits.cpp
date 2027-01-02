@@ -2,7 +2,7 @@
 // covers traits_list_of and the packed layout.
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <cstdint>
@@ -10,12 +10,12 @@ import neutron;
     #include <tuple>
     #include <type_traits>
     #include <vector>
-    #include <neutron/metafn.hpp>
-    #include <neutron/reflection.hpp>
+    #include <neutecs/metafn.hpp>
+    #include <neutecs/reflection.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -89,5 +89,5 @@ void test_traits_list_is_usable_at_runtime() {
 
 extern "C++" int test_reflection_type_traits() {
     test_traits_list_is_usable_at_runtime();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

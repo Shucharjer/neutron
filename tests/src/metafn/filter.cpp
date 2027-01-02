@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <cstddef>
@@ -8,11 +8,11 @@ import neutron;
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 struct empty {};
 
@@ -84,5 +84,5 @@ extern "C++" int test_metafn_filter() {
                       float, type_list<tagged_type_list<int, char>>, void>,
                   void>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

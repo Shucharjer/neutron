@@ -1,11 +1,11 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <type_traits>
     #include <utility>
-    #include <neutron/lockfree.hpp>
+    #include <neutecs/lockfree.hpp>
 #endif
 #include "require.hpp"
 
@@ -20,7 +20,7 @@ struct other_node {
     other_node* link = nullptr;
 };
 
-using queue_t = neutron::intrusive_queue<&node::next>;
+using queue_t = neutecs::intrusive_queue<&node::next>;
 
 // The queue is a move-only handle that never throws.
 static_assert(std::is_nothrow_default_constructible_v<queue_t>);
@@ -32,7 +32,7 @@ static_assert(std::is_nothrow_move_assignable_v<queue_t>);
 
 // Any pointer member can serve as the link.
 static_assert(std::is_default_constructible_v<
-              neutron::intrusive_queue<&other_node::link>>);
+              neutecs::intrusive_queue<&other_node::link>>);
 
 static_assert(requires(const queue_t& queue) {
     { queue.empty() } noexcept -> std::same_as<bool>;
@@ -77,5 +77,5 @@ void test_move_construction_keeps_both_empty_at_runtime() {
 
 extern "C++" int test_lockfree_intrusive_queue() {
     test_move_construction_keeps_both_empty_at_runtime();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <cstddef>
@@ -8,12 +8,12 @@ import neutron;
     #include <span>
     #include <tuple>
     #include <utility>
-    #include <neutron/ecs.hpp>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -22,7 +22,7 @@ using enum stage;
 } // namespace
 
 template <>
-inline constexpr bool ::neutron::as_component<int> = true;
+inline constexpr bool ::neutecs::as_component<int> = true;
 
 using read_query  = query<with<const int&>>;
 using write_query = query<with<int&>>;
@@ -49,7 +49,7 @@ struct gpu_column {
 };
 
 template <std::size_t Limit>
-struct neutron::contiguous_limit<gpu_column<Limit>> {
+struct neutecs::contiguous_limit<gpu_column<Limit>> {
     static constexpr auto value = Limit;
 };
 
@@ -194,7 +194,7 @@ struct blocked_cpu {
 };
 
 template <>
-struct neutron::contiguous_limit<blocked_cpu> {
+struct neutecs::contiguous_limit<blocked_cpu> {
     static constexpr auto value = 4;
 };
 
@@ -519,5 +519,5 @@ extern "C++" int test_ecs_params_query() {
                       accessibility_of_int, request_accessibility<const int&>>);
     }
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

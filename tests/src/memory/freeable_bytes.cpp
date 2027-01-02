@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
@@ -8,11 +8,11 @@
     #include <memory>
     #include <new>
     #include <type_traits>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -174,5 +174,5 @@ extern "C++" int test_memory_freeable_bytes() {
     test_free_list<1, 32, 3>();
     test_free_list<100, 64, 5>();
     test_init_uninitialized_links_raw_memory();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

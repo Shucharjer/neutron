@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <algorithm>
@@ -14,11 +14,11 @@
     #include <set>
     #include <string>
     #include <vector>
-    #include <neutron/ranges.hpp>
+    #include <neutecs/ranges.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -89,21 +89,21 @@ static_assert(!ref_convertible_range<vec_int, std::vector<std::string>>);
 
 // common_range
 // satisfied by
-static_assert(neutron::common_range<vec_int>);
-static_assert(neutron::common_range<const vec_int>);
-static_assert(neutron::common_range<std::list<int>>);
-static_assert(neutron::common_range<int[4]>);
-static_assert(neutron::common_range<std::ranges::iota_view<int, int>>);
-static_assert(neutron::common_range<std::ranges::common_view<take_while_view>>);
+static_assert(neutecs::common_range<vec_int>);
+static_assert(neutecs::common_range<const vec_int>);
+static_assert(neutecs::common_range<std::list<int>>);
+static_assert(neutecs::common_range<int[4]>);
+static_assert(neutecs::common_range<std::ranges::iota_view<int, int>>);
+static_assert(neutecs::common_range<std::ranges::common_view<take_while_view>>);
 // rejected: sentinel differs from the iterator, or not a range
-static_assert(!neutron::common_range<unbounded_iota>);
-static_assert(!neutron::common_range<take_while_view>);
-static_assert(!neutron::common_range<int>);
+static_assert(!neutecs::common_range<unbounded_iota>);
+static_assert(!neutecs::common_range<take_while_view>);
+static_assert(!neutecs::common_range<int>);
 // agrees with the standard concept
 static_assert(
-    neutron::common_range<vec_int> == std::ranges::common_range<vec_int>);
+    neutecs::common_range<vec_int> == std::ranges::common_range<vec_int>);
 static_assert(
-    neutron::common_range<take_while_view> ==
+    neutecs::common_range<take_while_view> ==
     std::ranges::common_range<take_while_view>);
 
 // common_constructible_range
@@ -240,5 +240,5 @@ extern "C++" int test_ranges_concepts() {
     test_dispatch_constructs_from_common_range();
     test_dispatch_appends_from_non_common_range();
     test_dispatch_appends_from_cxx20_input_range();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <array>
@@ -9,11 +9,11 @@ import neutron;
     #include <ranges>
     #include <string>
     #include <vector>
-    #include <neutron/ranges.hpp>
+    #include <neutecs/ranges.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -77,5 +77,5 @@ extern "C++" int test_ranges_to() {
     test_result_composes_with_views();
     test_to_string_from_array();
     test_to_list_deduces_value_type();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

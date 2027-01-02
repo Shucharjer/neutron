@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
@@ -10,7 +10,7 @@
     #include <thread>
     #include <utility>
     #include <vector>
-    #include <neutron/detail/lockfree/inplace_mpsc_queue.hpp>
+    #include <neutecs/detail/lockfree/inplace_mpsc_queue.hpp>
 #endif
 #include "require.hpp"
 
@@ -29,13 +29,13 @@ concept push_backable = requires(Queue& queue, Arg&& value) {
 };
 
 // push_back accepts values and lvalue references.
-static_assert(push_backable<neutron::inplace_mpsc_queue<int, 4>, int>);
+static_assert(push_backable<neutecs::inplace_mpsc_queue<int, 4>, int>);
 static_assert(push_backable<
-              neutron::inplace_mpsc_queue<std::string, 4>, const std::string&>);
+              neutecs::inplace_mpsc_queue<std::string, 4>, const std::string&>);
 
 void test_single_element_can_be_popped() {
     constexpr auto expected = 42;
-    neutron::inplace_mpsc_queue<int, 4> queue;
+    neutecs::inplace_mpsc_queue<int, 4> queue;
 
     queue.push_back(expected);
 
@@ -53,7 +53,7 @@ void test_multiple_producers_publish_each_value_once() {
     constexpr std::size_t total_count    = producer_count * value_count;
     constexpr std::size_t capacity       = 64;
 
-    neutron::inplace_mpsc_queue<std::size_t, capacity> queue;
+    neutecs::inplace_mpsc_queue<std::size_t, capacity> queue;
     std::array<std::atomic<unsigned>, total_count> seen{};
     std::atomic<std::size_t> consumed = 0;
     std::atomic<bool> started         = false;
@@ -108,5 +108,5 @@ void test_multiple_producers_publish_each_value_once() {
 extern "C++" int test_lockfree_inplace_mpsc_queue() {
     test_single_element_can_be_popped();
     test_multiple_producers_publish_each_value_once();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

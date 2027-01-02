@@ -1,23 +1,23 @@
 #include <vector>
 #include <benchmark/benchmark.h>
-#include <neutron/ecs.hpp>
+#include <neutecs/ecs.hpp>
 
-using namespace neutron;
+using namespace neutecs;
 
 struct Position {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0 };
     float y{ 0 };
 };
 
 struct Velocity {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0 };
     float y{ 0 };
 };
 
 struct Tag {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
 };
 
 static void BM_world_base_construct(benchmark::State& state) {

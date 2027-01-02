@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <mutex>
-    #include <neutron/parallel.hpp>
+    #include <neutecs/parallel.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -24,5 +24,5 @@ void test_try_lock_succeeds_after_guard_unlocks() {
 
 extern "C++" int test_parallel_spinlock() {
     test_try_lock_succeeds_after_guard_unlocks();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

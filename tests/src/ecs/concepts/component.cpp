@@ -1,10 +1,10 @@
 #ifdef ATOM_USES_MODULES
-import neutron;
+import neutecs;
 #else
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 
-using namespace neutron;
+using namespace neutecs;
 
 struct not_comp {};
 static_assert(!component<not_comp>);
@@ -18,7 +18,7 @@ static_assert(!gpu_component<tag_comp>);
 
 struct as_comp {};
 template <>
-constexpr bool neutron::as_component<as_comp> = true;
+constexpr bool neutecs::as_component<as_comp> = true;
 static_assert(component<as_comp>);
 static_assert(!gpu_component<as_comp>);
 
@@ -30,14 +30,14 @@ static_assert(gpu_component<tag_gpu_comp>);
 
 struct as_gpu_comp {};
 template <>
-constexpr bool neutron::as_component<as_gpu_comp> = true;
+constexpr bool neutecs::as_component<as_gpu_comp> = true;
 template <>
-constexpr bool neutron::as_gpu_component<as_gpu_comp> = true;
+constexpr bool neutecs::as_gpu_component<as_gpu_comp> = true;
 static_assert(component<as_gpu_comp>);
 static_assert(gpu_component<as_gpu_comp>);
 
 template <>
-struct neutron::contiguous_limit<as_comp> {
+struct neutecs::contiguous_limit<as_comp> {
     static constexpr auto value = 1;
 };
 

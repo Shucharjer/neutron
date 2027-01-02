@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <memory>
     #include <tuple>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -75,4 +75,4 @@ static_assert(nonempty<void>);
 
 } // namespace
 
-extern "C++" int test_concepts_nonempty() { return neutron_test::result(); }
+extern "C++" int test_concepts_nonempty() { return neutecs_test::result(); }

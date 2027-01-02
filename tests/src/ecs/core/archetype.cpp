@@ -1,9 +1,9 @@
-// Basic tests for neutron::archetype: creation, emplace/view, erase, reserve,
+// Basic tests for neutecs::archetype: creation, emplace/view, erase, reserve,
 // pmr
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <array>
@@ -16,11 +16,11 @@ import neutron;
     #include <ranges>
     #include <stdexcept>
     #include <utility>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 template <std::size_t Limit>
 struct chunked {
@@ -29,7 +29,7 @@ struct chunked {
 };
 
 template <std::size_t Limit>
-struct neutron::contiguous_limit<chunked<Limit>> {
+struct neutecs::contiguous_limit<chunked<Limit>> {
     static constexpr auto value = Limit;
 };
 
@@ -62,7 +62,7 @@ struct allocated_component {
 };
 
 template <std::size_t Limit>
-struct neutron::contiguous_limit<allocated_component<Limit>> {
+struct neutecs::contiguous_limit<allocated_component<Limit>> {
     static constexpr auto value = Limit;
 };
 
@@ -123,30 +123,30 @@ struct throwing_assign {
 struct second_column : throwing_assign {};
 
 template <>
-struct neutron::contiguous_limit<second_column> {
+struct neutecs::contiguous_limit<second_column> {
     static constexpr auto value = 1;
 };
 
 template <>
-struct neutron::contiguous_limit<block_tracker> {
+struct neutecs::contiguous_limit<block_tracker> {
     static constexpr auto value = 4;
 };
 
 namespace {
 
 struct Position {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0 }, y{ 0 };
 };
 struct Velocity {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float vx{ 0 }, vy{ 0 };
 };
 struct TagEmpty {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
 };
 struct Tracker {
-    using component_concept       = neutron::component_tag;
+    using component_concept       = neutecs::component_tag;
     static inline int ctor        = 0;
     static inline int dtor        = 0;
     static inline int move_ctor   = 0;
@@ -166,7 +166,7 @@ struct Tracker {
 };
 
 struct SlowDefault {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     static inline int alive = 0;
     int value{ 0 };
 
@@ -179,7 +179,7 @@ struct SlowDefault {
 };
 
 struct SlowCopy {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     static inline int alive = 0;
     int value{ 0 };
 
@@ -525,7 +525,7 @@ int budgeted_budget = 0;
 
 template <int>
 struct Budgeted {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     int value{ 0 };
 
     Budgeted() {
@@ -617,7 +617,7 @@ private:
 };
 
 struct alignas(64) Wide {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float values[16]{};
 };
 
@@ -652,7 +652,7 @@ int fragile_alive  = 0;
 int fragile_budget = -1;
 
 struct Fragile {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     int value{ 0 };
 
     Fragile() noexcept { ++fragile_alive; }
@@ -901,7 +901,7 @@ void test_emplace_grows_entity_bookkeeping_geometrically() {
 }
 
 struct MoveOnly {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     std::unique_ptr<int> value;
 };
 
@@ -1264,5 +1264,5 @@ extern "C++" int test_ecs_core_archetype() {
     test_blocked_transitions();
     test_cross_block_batch_rollback();
     test_constexpr();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

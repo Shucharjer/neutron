@@ -1,17 +1,17 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <memory>
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -109,5 +109,5 @@ extern "C++" int test_utility_fake_copy() {
     test_evaluated_call_copies_its_argument();
     test_evaluated_call_leaves_the_source_intact();
     test_unevaluated_call_does_not_copy();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

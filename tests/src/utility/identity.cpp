@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <array>
@@ -9,11 +9,11 @@ import neutron;
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/identity.hpp>
+    #include <neutecs/identity.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -134,5 +134,5 @@ extern "C++" int test_utility_identity() {
     test_each_space_has_its_own_ids();
     test_generators_do_not_share_a_counter();
     test_concurrent_requests_agree_on_ids();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

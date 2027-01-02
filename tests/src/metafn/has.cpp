@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_has() {
     // Membership of types and values.
@@ -35,5 +35,5 @@ extern "C++" int test_metafn_has() {
     static_assert(
         !type_list_has_tag_v<type_list<tagged_value_list<float, 1>>, int>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

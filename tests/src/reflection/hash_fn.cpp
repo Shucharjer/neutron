@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
@@ -7,11 +7,11 @@
     #include <string>
     #include <string_view>
     #include <vector>
-    #include <neutron/reflection.hpp>
+    #include <neutecs/reflection.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -90,7 +90,7 @@ static_assert(!internal_combinable<std::vector<int>>);
 
 void test_runtime_hash_matches_reference() {
     const std::string words[] = {
-        "", "a", "foobar", "neutron", "costarring", std::string(256, 'x')
+        "", "a", "foobar", "neutecs", "costarring", std::string(256, 'x')
     };
 
     for (const auto& word : words) {
@@ -135,5 +135,5 @@ extern "C++" int test_reflection_hash_fn() {
     test_runtime_hash_covers_every_byte_value();
     test_runtime_combine_matches_reference();
     test_runtime_combine_of_nothing_is_offset_basis();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

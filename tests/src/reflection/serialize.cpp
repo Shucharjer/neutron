@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <array>
@@ -9,13 +9,13 @@ import neutron;
     #include <ranges>
     #include <tuple>
     #include <vector>
-    #include <neutron/reflection.hpp>
-    #include <neutron/tuple.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/reflection.hpp>
+    #include <neutecs/tuple.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -214,5 +214,5 @@ extern "C++" int test_reflection_serialize() {
     test_vector_round_trips_with_size_prefix();
     test_aggregate_round_trips_member_by_member();
     test_empty_aggregate_needs_no_storage();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

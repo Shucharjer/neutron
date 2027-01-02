@@ -2,7 +2,7 @@ include_guard(GLOBAL)
 
 # Detects the standard library the compiler builds against, since the module
 # metadata (`*.modules.json`) is shipped per standard library.
-function(_neutron_detect_stdlib out_var)
+function(_neutecs_detect_stdlib out_var)
   if(CMAKE_CXX_STANDARD_LIBRARY)
     set(${out_var} "${CMAKE_CXX_STANDARD_LIBRARY}" PARENT_SCOPE)
     return()
@@ -10,25 +10,25 @@ function(_neutron_detect_stdlib out_var)
   include(CheckCXXSourceCompiles)
   check_cxx_source_compiles(
     "#include <version>\n#ifndef _LIBCPP_VERSION\n#error\n#endif\nint main() {}"
-    NEUTRON_STDLIB_IS_LIBCXX)
-  if(NEUTRON_STDLIB_IS_LIBCXX)
+    NEUTECS_STDLIB_IS_LIBCXX)
+  if(NEUTECS_STDLIB_IS_LIBCXX)
     set(${out_var} "libc++" PARENT_SCOPE)
   else()
     set(${out_var} "libstdc++" PARENT_SCOPE)
   endif()
 endfunction()
 
-# neutron_add_std_module(<target>)
+# neutecs_add_std_module(<target>)
 #
 # Builds the `std` and `std.compat` modules from the sources the standard
 # library ships, for the C++ standard of the build. Unlike CMake's own
 # `import std` support, this also works in C++20, where both libc++ and
 # libstdc++ provide the modules as an extension.
-function(neutron_add_std_module target)
-  _neutron_detect_stdlib(stdlib)
+function(neutecs_add_std_module target)
+  _neutecs_detect_stdlib(stdlib)
   if(NOT stdlib MATCHES "^(libc\\+\\+|libstdc\\+\\+)$")
     message(FATAL_ERROR
-      "NEUTRON_BUILD_MODULE needs libc++ or libstdc++, but the standard "
+      "NEUTECS_BUILD_MODULE needs libc++ or libstdc++, but the standard "
       "library is '${stdlib}'.")
   endif()
 
@@ -41,7 +41,7 @@ function(neutron_add_std_module target)
     RESULT_VARIABLE result)
   if(result OR NOT IS_ABSOLUTE "${modules_json}" OR NOT EXISTS "${modules_json}")
     message(FATAL_ERROR
-      "NEUTRON_BUILD_MODULE needs the module sources of ${stdlib}, but "
+      "NEUTECS_BUILD_MODULE needs the module sources of ${stdlib}, but "
       "'${stdlib}.modules.json' is not found by '${CMAKE_CXX_COMPILER}'.")
   endif()
   cmake_path(GET modules_json PARENT_PATH json_dir)

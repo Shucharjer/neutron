@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <memory>
     #include <memory_resource>
     #include <utility>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -167,5 +167,5 @@ extern "C++" int test_memory_unique_storage() {
     test_pmr_move_construction_transfers_value();
     test_pmr_move_assignment_transfers_value();
     test_pmr_swap_exchanges_values();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

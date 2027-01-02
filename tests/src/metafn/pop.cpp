@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_pop() {
     // Removes the first element.
@@ -15,5 +15,5 @@ extern "C++" int test_metafn_pop() {
                   type_list_pop_first_t<type_list<int, char, double>>,
                   type_list<char, double>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

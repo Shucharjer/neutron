@@ -1,15 +1,15 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
     #include <cstdint>
     #include <limits>
     #include <type_traits>
-    #include <neutron/detail/mask.hpp>
+    #include <neutecs/detail/mask.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -125,5 +125,5 @@ extern "C++" int test_utility_mask() {
     test_size_t_matches_operators();
     test_narrow_types_match_operators();
     test_large_values_match_operators();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

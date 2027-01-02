@@ -1,8 +1,8 @@
 prefix=@CMAKE_INSTALL_PREFIX@
-includedir=@NEUTRON_PKGCONFIG_INCLUDEDIR@
+includedir=@NEUTECS_PKGCONFIG_INCLUDEDIR@
 
-Name: neutron
+Name: neutecs
 Description: Gaming meets modern C++
-Url: https://github.com/Shucharjer/neutron
-Version: @NEUTRON_VERSION@
+Url: https://github.com/Shucharjer/neutecs
+Version: @NEUTECS_VERSION@
 Cflags: -I${includedir}

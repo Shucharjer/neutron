@@ -1,18 +1,18 @@
 #include <cstddef>
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <atomic>
     #include <bit>
     #include <cstdint>
     #include <new>
     #include <type_traits>
-    #include <neutron/lockfree.hpp>
+    #include <neutecs/lockfree.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -57,5 +57,5 @@ void test_split_fields_hold_independent_values() {
 extern "C++" int test_lockfree_hardware_destructive_interference_size() {
     test_split_fields_are_line_aligned();
     test_split_fields_hold_independent_values();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

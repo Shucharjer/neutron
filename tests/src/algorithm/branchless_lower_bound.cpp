@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <vector>
-    #include <neutron/algorithm.hpp>
+    #include <neutecs/algorithm.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -51,5 +51,5 @@ void test_empty_range_returns_end() {
 extern "C++" int test_algorithm_branchless_lower_bound() {
     test_matches_std_lower_bound_for_every_position();
     test_empty_range_returns_end();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

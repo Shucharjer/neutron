@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
@@ -12,13 +12,13 @@
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/fstream.hpp>
+    #include <neutecs/fstream.hpp>
 #endif
 #include "require.hpp"
 #include "temp_file.hpp"
 
-using namespace neutron;
-using neutron_test::temp_file;
+using namespace neutecs;
+using neutecs_test::temp_file;
 
 namespace {
 
@@ -60,10 +60,10 @@ void test_out_creates_the_file() {
         ofmstream stream(file.string());
         require(stream.is_open());
 
-        stream << "neutron " << 2 << '\n';
+        stream << "neutecs " << 2 << '\n';
     }
 
-    require(read_all(file) == "neutron 2\n");
+    require(read_all(file) == "neutecs 2\n");
 }
 
 void test_out_truncates_an_existing_file() {
@@ -163,12 +163,12 @@ void test_ate_starts_at_the_end() {
 void test_flush_makes_the_size_exact() {
     const temp_file file("ofs");
     ofmstream stream(file.path(), std::ios::out, tiny_window);
-    stream << "neutron";
+    stream << "neutecs";
 
     stream.flush();
 
     require(stream.good());
-    require(read_all(file) == "neutron");
+    require(read_all(file) == "neutecs");
 }
 
 void test_binary_values_round_trip() {
@@ -284,5 +284,5 @@ extern "C++" int test_fstream_ofmstream() {
     test_writing_without_a_file_sets_badbit();
     test_move_transfers_the_file();
     test_move_assignment_closes_the_previous_file();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

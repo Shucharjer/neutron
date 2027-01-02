@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
     #include <utility>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_combine() {
     // Merges elements that are specializations of the same template.
@@ -32,5 +32,5 @@ extern "C++" int test_metafn_combine() {
                       std::tuple<long>>>,
                   std::tuple<type_list<int, double>, std::tuple<char, long>>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

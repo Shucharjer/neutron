@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_empty() {
     // Produces the same template with no arguments.
@@ -22,5 +22,5 @@ extern "C++" int test_metafn_empty() {
     static_assert(is_empty_template_v<value_list<>>);
     static_assert(!is_empty_template_v<std::tuple<int>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

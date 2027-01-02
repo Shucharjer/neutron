@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <tuple>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 void test_run_without_worlds() {
     struct app {
@@ -60,5 +60,5 @@ extern "C++" int test_ecs_runtime_run() {
     test_run_without_worlds_forwards_raw_config();
     test_run_single_world();
     test_run_single_world_with_config_app();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

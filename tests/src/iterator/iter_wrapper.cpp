@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <algorithm>
@@ -11,11 +11,11 @@
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/iterator.hpp>
+    #include <neutecs/iterator.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -330,5 +330,5 @@ extern "C++" int test_iterator_iter_wrapper() {
     test_composes_with_views();
     test_const_subrange_iterates();
     test_empty_subrange();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,16 +1,16 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifndef ATOM_USES_MODULES
     #include <array>
     #include <cstddef>
     #include <stdexcept>
-    #include <neutron/ecs.hpp>
-    #include "neutron/detail/ecs/core/world_accessor.hpp"
+    #include <neutecs/ecs.hpp>
+    #include "neutecs/detail/ecs/core/world_accessor.hpp"
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 auto entity_archetype(auto& world, entity_t entity) {
     return world_accessor::entities(world)[static_cast<std::size_t>(entity)]
@@ -21,23 +21,23 @@ template <typename... Filters>
 using manual_querior = basic_querior<std::allocator<std::byte>, Filters...>;
 
 struct Position {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0 };
     float y{ 0 };
 };
 
 struct Velocity {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0 };
     float y{ 0 };
 };
 
 struct Tag {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
 };
 
 struct ThrowOnDefault {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
 
     int value{ 0 };
 
@@ -49,7 +49,7 @@ struct ThrowOnDefault {
 };
 
 struct RetryComponent {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     static inline bool fail = false;
     int value{ 42 };
 
@@ -496,5 +496,5 @@ extern "C++" int test_ecs_core_world_base() {
     test_kill_range_kills_every_entity();
     test_spawn_n_mixed_reuse_and_append();
     test_is_alive_tracks_generation();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <tuple>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_same() {
     // Detects specializations of the same template.
@@ -15,5 +15,5 @@ extern "C++" int test_metafn_same() {
         type_list_has_same_template_v<std::tuple<int>, std::tuple<char>>);
     static_assert(!type_list_has_same_template_v<int, std::tuple<char>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

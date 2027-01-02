@@ -1,15 +1,15 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <memory>
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -373,5 +373,5 @@ extern "C++" int test_utility_pipeline() {
     test_move_only_closure_is_invocable_in_every_category();
     test_rvalue_closures_are_moved_into_the_composition();
     test_self_consuming_stage_runs_as_rvalue();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

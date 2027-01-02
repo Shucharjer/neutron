@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <initializer_list>
@@ -8,12 +8,12 @@ import neutron;
     #include <memory_resource>
     #include <tuple>
     #include <utility>
-    #include <neutron/sparse_map.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/sparse_map.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -176,5 +176,5 @@ extern "C++" int test_containers_sparse_map() {
     test_pmr_allocator_constructors_construct_empty();
     test_pmr_initializer_list_with_trailing_allocator();
     test_pmr_initializer_list_with_allocator_arg();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -3,14 +3,14 @@
 // together, here `startup`, in which both write the same global.
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <memory>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 
-using namespace neutron;
+using namespace neutecs;
 
 void write_flag(global<int&>) {}
 

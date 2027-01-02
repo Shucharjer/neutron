@@ -1,14 +1,14 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <atomic>
     #include <cstddef>
     #include <memory>
     #include <string>
     #include <thread>
-    #include <neutron/lockfree.hpp>
+    #include <neutecs/lockfree.hpp>
 #endif
 #include "require.hpp"
 
@@ -40,7 +40,7 @@ std::string long_string_of(int index) {
 void test_single_threaded_fifo() {
     constexpr auto count            = 1000;
     constexpr auto initial_capacity = 4;
-    neutron::spsc_queue<int> queue(initial_capacity);
+    neutecs::spsc_queue<int> queue(initial_capacity);
 
     for (auto i = 0; i != count; ++i) {
         queue.push_back(i);
@@ -59,7 +59,7 @@ void test_single_threaded_fifo() {
 void test_interleaved_push_pop_reuses_blocks() {
     constexpr auto rounds = 10'000;
     constexpr auto lag    = 37;
-    neutron::spsc_queue<int> queue(1);
+    neutecs::spsc_queue<int> queue(1);
     auto expected = 0;
 
     for (auto i = 0; i != rounds; ++i) {
@@ -81,7 +81,7 @@ void test_interleaved_push_pop_reuses_blocks() {
 
 void test_non_trivial_values_keep_their_content() {
     constexpr std::size_t length = 64;
-    neutron::spsc_queue<std::string> queue(2);
+    neutecs::spsc_queue<std::string> queue(2);
 
     queue.push_back("hello");
     queue.push_back(std::string(length, 'x'));
@@ -97,7 +97,7 @@ void test_destructor_destroys_remaining_values() {
     constexpr auto count            = 10;
     constexpr auto initial_capacity = 4;
     {
-        neutron::spsc_queue<tracked> queue(initial_capacity);
+        neutecs::spsc_queue<tracked> queue(initial_capacity);
         for (auto i = 0; i != count; ++i) {
             queue.push_back(tracked{});
         }
@@ -112,7 +112,7 @@ void test_destructor_destroys_remaining_values() {
 // destroys the queue.
 void test_destroy_after_producer_stops() {
     constexpr auto count = 500;
-    auto queue           = std::make_unique<neutron::spsc_queue<tracked>>(1);
+    auto queue           = std::make_unique<neutecs::spsc_queue<tracked>>(1);
 
     {
         std::jthread producer([&queue] {
@@ -141,7 +141,7 @@ struct bite {
 
 void test_throwing_push_leaves_queue_usable() {
     constexpr auto initial_capacity = 4;
-    neutron::spsc_queue<bite> queue(initial_capacity);
+    neutecs::spsc_queue<bite> queue(initial_capacity);
     queue.push_back(0);
 
     bite::fail  = true;
@@ -177,7 +177,7 @@ struct numbered {
 void test_throwing_push_on_block_switch_keeps_order() {
     constexpr auto count                = 64;
     constexpr auto first_block_capacity = 16;
-    neutron::spsc_queue<numbered> queue(first_block_capacity);
+    neutecs::spsc_queue<numbered> queue(first_block_capacity);
     for (auto i = 0; i != first_block_capacity; ++i) {
         queue.push_back(i);
     }
@@ -208,7 +208,7 @@ void test_concurrent_producer_and_consumer_keep_order() {
     constexpr auto count            = 200'000;
     constexpr auto total            = static_cast<std::size_t>(count);
     constexpr auto initial_capacity = 8;
-    neutron::spsc_queue<int> queue(initial_capacity);
+    neutecs::spsc_queue<int> queue(initial_capacity);
     bool in_order = true;
 
     std::jthread producer([&queue] {
@@ -237,7 +237,7 @@ void test_concurrent_producer_and_consumer_keep_order() {
 // Heap-owning values catch slots that are reused before they are destroyed.
 void test_concurrent_non_trivial_values_keep_order() {
     constexpr auto count = 100'000;
-    neutron::spsc_queue<std::string> queue(1);
+    neutecs::spsc_queue<std::string> queue(1);
     bool in_order = true;
 
     std::jthread producer([&queue] {
@@ -276,5 +276,5 @@ extern "C++" int test_lockfree_spsc_queue() {
 #endif
     test_concurrent_producer_and_consumer_keep_order();
     test_concurrent_non_trivial_values_keep_order();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

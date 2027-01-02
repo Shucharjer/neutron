@@ -1,15 +1,15 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
     #include <atomic>
     #include <cstddef>
     #include <future>
-    #include <neutron/detail/lockfree/intrusive_mpsc_queue.hpp>
+    #include <neutecs/detail/lockfree/intrusive_mpsc_queue.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -41,5 +41,5 @@ void test_pushes_from_other_threads_pop_in_order() {
 
 extern "C++" int test_lockfree_intrusive_mpsc_queue() {
     test_pushes_from_other_threads_pop_in_order();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,6 +1,6 @@
 # Examples
 
-Each file is a small, standalone program showing one part of Neutron.
+Each file is a small, standalone program showing one part of Neutecs.
 
 | Example | Shows |
 | --- | --- |
@@ -18,11 +18,11 @@ Each file is a small, standalone program showing one part of Neutron.
 ## Building
 
 ```bash
-cmake -S . -B build -DBUILD_NEUTRON_EXAMPLES=ON
+cmake -S . -B build -DBUILD_NEUTECS_EXAMPLES=ON
 cmake --build build
 ./build/examples/examples.reflection
 ```
 
 `execution.cpp` needs a sender/receiver implementation: configure with
-`-DNEUTRON_USES_STDEXEC=ON`, `-DNEUTRON_USES_BEMAN_EXECUTION=ON`, or use a
+`-DNEUTECS_USES_STDEXEC=ON`, `-DNEUTECS_USES_BEMAN_EXECUTION=ON`, or use a
 standard library that satisfy `__cpp_lib_senders >= 202406L`.

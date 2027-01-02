@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -106,5 +106,5 @@ extern "C++" int test_utility_forward_like() {
     test_member_of_lvalue_owner_is_copied();
     test_member_of_const_owner_is_copied();
     test_rvalue_forwarding_moves();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

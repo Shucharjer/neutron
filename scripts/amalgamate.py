@@ -55,7 +55,7 @@ class Amalgamation(object):
         relative_path = os.path.relpath(self.path_key(file_path),
                                         self.source_path)
         identifier = re.sub(r"[^A-Za-z0-9]", "_", relative_path).upper()
-        return "NEUTRON_AMALGAMATED_{0}".format(identifier)
+        return "NEUTECS_AMALGAMATED_{0}".format(identifier)
 
     # Search included file_path in self.include_paths and
     # in source_dir if specified.
@@ -251,7 +251,7 @@ class TranslationUnit(object):
                             condition == "ATOM_BUILDING_MODULE":
                         stack.append(("building", True))
                     elif kind == "ifndef" and \
-                            condition.startswith("NEUTRON_AMALGAMATED_"):
+                            condition.startswith("NEUTECS_AMALGAMATED_"):
                         stack.append(("guard", True))
                     else:
                         stack.append(("other", False))

@@ -8,33 +8,33 @@
 #include <type_traits>
 #include <vector>
 #include <benchmark/benchmark.h>
-#include <neutron/ecs.hpp>
-#include <neutron/execution.hpp>
+#include <neutecs/ecs.hpp>
+#include <neutecs/execution.hpp>
 
-using namespace neutron;
+using namespace neutecs;
 using enum stage;
 
 struct Position {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0.0F };
     float y{ 0.0F };
 };
 
 struct Velocity {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0.0F };
     float y{ 0.0F };
 };
 
 template <std::size_t Limit>
 struct GpuPosition {
-    using component_concept = neutron::gpu_component_tag;
+    using component_concept = neutecs::gpu_component_tag;
     float x{ 0.0F };
     float y{ 0.0F };
 };
 
 template <std::size_t Limit>
-struct neutron::contiguous_limit<GpuPosition<Limit>> {
+struct neutecs::contiguous_limit<GpuPosition<Limit>> {
     static constexpr auto value = Limit;
 };
 

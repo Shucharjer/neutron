@@ -1,7 +1,7 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <bit>
@@ -18,15 +18,15 @@ import neutron;
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/bytell_hash_map.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/bytell_hash_map.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
 namespace {
 
-using neutron::bytell_hash_map;
-using neutron::bytell_hash_set;
+using neutecs::bytell_hash_map;
+using neutecs::bytell_hash_set;
 
 using int_map    = bytell_hash_map<int, int>;
 using string_map = bytell_hash_map<std::string, std::string>;
@@ -153,7 +153,7 @@ bool arena_clean(const arena& a) {
 
 /// Hash requesting the prime number bucket policy.
 struct prime_hash : std::hash<int> {
-    using hash_policy = neutron::prime_number_hash_policy;
+    using hash_policy = neutecs::prime_number_hash_policy;
 };
 
 /// Sends every key to the same bucket.
@@ -974,7 +974,7 @@ void check_policy_round_trip() {
 }
 
 void test_power_of_two_policy_round_trip() {
-    check_policy_round_trip<neutron::power_of_two_std_hash<int>>();
+    check_policy_round_trip<neutecs::power_of_two_std_hash<int>>();
 }
 
 void test_prime_number_policy_round_trip() {
@@ -1493,5 +1493,5 @@ extern "C++" int test_containers_bytell_hash_map() {
     test_set_equality_ignores_insertion_order();
     test_set_iteration_visits_unique_elements();
     test_set_erase_removes_only_erased_keys();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

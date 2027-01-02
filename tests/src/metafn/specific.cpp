@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <tuple>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_specific() {
     // Detects specializations of a given template.
@@ -16,5 +16,5 @@ extern "C++" int test_metafn_specific() {
     static_assert(is_specific_value_list_v<value_list, value_list<1>>);
     static_assert(!is_specific_value_list_v<value_list, int>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

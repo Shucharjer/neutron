@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
@@ -9,11 +9,11 @@
     #include <span>
     #include <type_traits>
     #include <utility>
-    #include <neutron/detail/ecs/utility/anchor.hpp>
+    #include <neutecs/detail/ecs/utility/anchor.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // data() returns a reference to the live pointer, so it follows reallocation.
 static_assert(
@@ -217,5 +217,5 @@ extern "C++" int test_ecs_utility_anchor() {
     test_allocator_copy_failure_preserves_storage();
     test_moved_to_anchor_owns_the_elements();
     test_push_back_grows_geometrically();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

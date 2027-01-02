@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <stdexcept>
     #include <thread>
     #include <tuple>
     #include <utility>
-    #include <neutron/execution.hpp>
+    #include <neutecs/execution.hpp>
 #endif
 #include "require.hpp"
 
-namespace ex = neutron::execution;
+namespace ex = neutecs::execution;
 
 namespace {
 
@@ -22,7 +22,7 @@ void test_then_transforms_the_value() {
                     return value + 2;
                 });
 
-    auto result = neutron::this_thread::sync_wait(std::move(sndr));
+    auto result = neutecs::this_thread::sync_wait(std::move(sndr));
 
     require_or_return(result.has_value(), );
     auto [value] = *result;
@@ -30,7 +30,7 @@ void test_then_transforms_the_value() {
 }
 
 void test_just_sends_multiple_values() {
-    auto result = neutron::this_thread::sync_wait(ex::just(1, 'a', 2.5));
+    auto result = neutecs::this_thread::sync_wait(ex::just(1, 'a', 2.5));
 
     require_or_return(result.has_value(), );
     require(*result == std::tuple{ 1, 'a', 2.5 });
@@ -41,7 +41,7 @@ void test_let_value_continues_with_a_new_sender() {
                     return ex::just(value * 2);
                 });
 
-    auto result = neutron::this_thread::sync_wait(std::move(sndr));
+    auto result = neutecs::this_thread::sync_wait(std::move(sndr));
 
     require_or_return(result.has_value(), );
     auto [value] = *result;
@@ -51,7 +51,7 @@ void test_let_value_continues_with_a_new_sender() {
 void test_when_all_concatenates_the_values() {
     auto sndr = ex::when_all(ex::just(1), ex::just(2, 3));
 
-    auto result = neutron::this_thread::sync_wait(std::move(sndr));
+    auto result = neutecs::this_thread::sync_wait(std::move(sndr));
 
     require_or_return(result.has_value(), );
     auto [a, b, c] = *result;
@@ -65,7 +65,7 @@ void test_upon_error_recovers_from_an_error() {
                     return error * 6;
                 });
 
-    auto result = neutron::this_thread::sync_wait(std::move(sndr));
+    auto result = neutecs::this_thread::sync_wait(std::move(sndr));
 
     require_or_return(result.has_value(), );
     auto [value] = *result;
@@ -77,7 +77,7 @@ void test_upon_stopped_recovers_from_a_stop() {
                     return 42;
                 });
 
-    auto result = neutron::this_thread::sync_wait(std::move(sndr));
+    auto result = neutecs::this_thread::sync_wait(std::move(sndr));
 
     require_or_return(result.has_value(), );
     auto [value] = *result;
@@ -86,7 +86,7 @@ void test_upon_stopped_recovers_from_a_stop() {
 
 void test_sync_wait_stop_token_is_unstoppable() {
     auto result =
-        neutron::this_thread::sync_wait(ex::read_env(neutron::get_stop_token));
+        neutecs::this_thread::sync_wait(ex::read_env(neutecs::get_stop_token));
 
     require_or_return(result.has_value(), );
     auto [token] = *result;
@@ -107,7 +107,7 @@ void test_run_loop_runs_work_on_its_thread() {
     auto sndr   = ex::schedule(sched) | ex::then([] {
                     return std::this_thread::get_id();
                 });
-    auto result = neutron::this_thread::sync_wait(std::move(sndr));
+    auto result = neutecs::this_thread::sync_wait(std::move(sndr));
     // Stop the worker before any check may return early.
     loop.finish();
     worker.join();
@@ -128,5 +128,5 @@ extern "C++" int test_execution_execution() {
     test_upon_stopped_recovers_from_a_stop();
     test_sync_wait_stop_token_is_unstoppable();
     test_run_loop_runs_work_on_its_thread();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

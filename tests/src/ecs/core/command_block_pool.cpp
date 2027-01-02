@@ -3,17 +3,17 @@
     #include <barrier>
     #include <thread>
     #include <vector>
-    #include <neutron/detail/ecs/core/command_buffer.hpp>
+    #include <neutecs/detail/ecs/core/command_buffer.hpp>
 #endif
 #include "command_allocator.hpp"
 #include "require.hpp"
 
 namespace {
-using allocator = neutron_test::command_allocator<std::byte>;
-using pool_type = neutron::command_block_pool<allocator>;
+using allocator = neutecs_test::command_allocator<std::byte>;
+using pool_type = neutecs::command_block_pool<allocator>;
 
 void lifo_and_overflow() {
-    neutron_test::command_allocation_state state;
+    neutecs_test::command_allocation_state state;
     {
         pool_type pool{ allocator{ &state } };
         std::array<std::byte*, pool_type::capacity + 3> blocks{};
@@ -38,7 +38,7 @@ void lifo_and_overflow() {
 }
 
 void concurrent_reuse() {
-    neutron_test::command_allocation_state state;
+    neutecs_test::command_allocation_state state;
     {
         pool_type pool{ allocator{ &state } };
         constexpr std::size_t threads = 8;
@@ -66,12 +66,12 @@ void concurrent_reuse() {
                             }
                         }
                         p[0]                               = std::byte(t);
-                        p[neutron::command_block_size - 1] = std::byte(t);
+                        p[neutecs::command_block_size - 1] = std::byte(t);
                     }
                     for (auto* p : held) {
                         require(p[0] == std::byte(t));
                         require(
-                            p[neutron::command_block_size - 1] == std::byte(t));
+                            p[neutecs::command_block_size - 1] == std::byte(t));
                         for (std::size_t i = 0; i < blocks.size(); ++i) {
                             if (p == blocks[i]) {
                                 require(owners[i].fetch_sub(1) == 1);
@@ -87,26 +87,26 @@ void concurrent_reuse() {
 }
 
 void shared_buffers_and_nonbyte_allocator() {
-    neutron_test::command_allocation_state state;
+    neutecs_test::command_allocation_state state;
     {
         pool_type pool{ allocator{ &state } };
-        neutron::command_buffer<allocator> first{ &pool, allocator{ &state } };
-        neutron::command_buffer<allocator> second{ &pool, allocator{ &state } };
+        neutecs::command_buffer<allocator> first{ &pool, allocator{ &state } };
+        neutecs::command_buffer<allocator> second{ &pool, allocator{ &state } };
         for (int i = 0; i < 100; ++i) {
-            first.kill(neutron::entity_t{});
+            first.kill(neutecs::entity_t{});
         }
         first.reset();
         const auto before = state.blocks.load();
         for (int i = 0; i < 100; ++i) {
-            second.kill(neutron::entity_t{});
+            second.kill(neutecs::entity_t{});
         }
         second.reset();
         require(state.blocks == before);
         require(before == 1);
-        neutron::command_block_pool<neutron_test::command_allocator<int>>
-            typed_pool{ neutron_test::command_allocator<int>{ &state } };
-        neutron::command_buffer<neutron_test::command_allocator<int>> typed{
-            &typed_pool, neutron_test::command_allocator<int>{ &state }
+        neutecs::command_block_pool<neutecs_test::command_allocator<int>>
+            typed_pool{ neutecs_test::command_allocator<int>{ &state } };
+        neutecs::command_buffer<neutecs_test::command_allocator<int>> typed{
+            &typed_pool, neutecs_test::command_allocator<int>{ &state }
         };
         require(typed.get_allocator().state == &state);
         typed_pool.release(typed_pool.acquire());
@@ -115,7 +115,7 @@ void shared_buffers_and_nonbyte_allocator() {
 }
 
 void failed_allocation() {
-    neutron_test::command_allocation_state state;
+    neutecs_test::command_allocation_state state;
     pool_type pool{ allocator{ &state } };
     state.fail_after = 0;
     bool caught      = false;
@@ -134,5 +134,5 @@ extern "C++" int test_ecs_core_command_block_pool() {
     concurrent_reuse();
     failed_allocation();
     shared_buffers_and_nonbyte_allocator();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

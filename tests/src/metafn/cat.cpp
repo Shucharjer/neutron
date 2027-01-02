@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_cat() {
     // Concatenates lists of the same kind in order.
@@ -54,5 +54,5 @@ extern "C++" int test_metafn_cat() {
                 tagged_type_list<int, bool>>,
             tagged_type_list<int, char, double, bool>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

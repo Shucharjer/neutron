@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
@@ -10,13 +10,13 @@
     #include <string>
     #include <string_view>
     #include <utility>
-    #include <neutron/fstream.hpp>
+    #include <neutecs/fstream.hpp>
 #endif
 #include "require.hpp"
 #include "temp_file.hpp"
 
-using namespace neutron;
-using neutron_test::temp_file;
+using namespace neutecs;
+using neutecs_test::temp_file;
 
 namespace {
 
@@ -102,7 +102,7 @@ void test_close_truncates_to_the_written_size() {
 }
 
 void test_sync_truncates_to_the_written_size() {
-    constexpr std::string_view name = "neutron";
+    constexpr std::string_view name = "neutecs";
     const temp_file file("fmb");
     fmbuf buffer;
     buffer.open(file.path(), std::ios::out, tiny_window);
@@ -114,7 +114,7 @@ void test_sync_truncates_to_the_written_size() {
     buffer.sputc('!');
     buffer.close();
 
-    require(read_all(file) == "neutron!");
+    require(read_all(file) == "neutecs!");
 }
 
 void test_putback_crosses_windows() {
@@ -246,7 +246,7 @@ void test_swap_exchanges_files() {
 
 void test_wide_characters_round_trip() {
     const temp_file file("fmb");
-    const std::wstring text = L"neutron";
+    const std::wstring text = L"neutecs";
     {
         wfmbuf buffer;
         buffer.open(file.path(), std::ios::out);
@@ -289,5 +289,5 @@ extern "C++" int test_fstream_fmbuf() {
     test_move_keeps_the_area();
     test_swap_exchanges_files();
     test_wide_characters_round_trip();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

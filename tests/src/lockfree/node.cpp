@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <atomic>
@@ -7,11 +7,11 @@
     #include <memory>
     #include <string>
     #include <type_traits>
-    #include <neutron/lockfree.hpp>
+    #include <neutecs/lockfree.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -123,5 +123,5 @@ extern "C++" int test_lockfree_node() {
     test_over_aligned_payload();
     test_destroy_ends_lifetime();
     test_nodes_link_through_next();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

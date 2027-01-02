@@ -3,7 +3,7 @@
 # export_inc(<internal_directory> <output_position> <suffix> [PUBLIC]
 #            [EXCLUDE <file>...])
 #
-# A PUBLIC header only provides the macros and imports the `neutron` module
+# A PUBLIC header only provides the macros and imports the `neutecs` module
 # when the module is used.
 function(export_inc internal_directory output_position suffix)
     cmake_parse_arguments(ARG "PUBLIC" "" "EXCLUDE" ${ARGN})
@@ -17,7 +17,7 @@ function(export_inc internal_directory output_position suffix)
     if(ARG_PUBLIC)
         string(APPEND content
             "#if defined(ATOM_USES_MODULES) && !defined(ATOM_BUILDING_MODULE)\n"
-            "    #include \"neutron/macros.hpp\"\n"
+            "    #include \"neutecs/macros.hpp\"\n"
             "#else\n")
         set(indent "    ")
     endif()

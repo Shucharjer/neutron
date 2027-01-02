@@ -1,5 +1,5 @@
 // The header under test, which only provides macros.
-#include <neutron/macros.hpp>
+#include <neutecs/macros.hpp>
 #ifdef ATOM_USES_MODULES
 import std;
 #endif
@@ -34,5 +34,5 @@ void test_attribute_macros_expand() {
 
 extern "C++" int test_utility_macros() {
     test_attribute_macros_expand();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

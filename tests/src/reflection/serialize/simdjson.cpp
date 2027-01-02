@@ -1,24 +1,24 @@
 #if __has_include(<simdjson.h>)
     // Before `import std;`, as a third-party header.
     #include <simdjson.h>
-    #include "neutron/detail/utility/macros.hpp"
+    #include "neutecs/detail/utility/macros.hpp"
     #if !ATOM_HAS_REFLECTION
-        #include "neutron/detail/reflection/legacy/user_macros.hpp"
+        #include "neutecs/detail/reflection/legacy/user_macros.hpp"
     #endif
     #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
     #else
         #include <cstdint>
         #include <optional>
         #include <string>
         #include <string_view>
         #include <vector>
-        #include <neutron/reflection.hpp>
+        #include <neutecs/reflection.hpp>
     #endif
     #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 struct student {
     std::string name;
@@ -226,7 +226,7 @@ extern "C++" int test_reflection_serialize_simdjson() {
         require_or_return(!actual.body.has_value(), 1);
     }
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }
 // NOLINTEND
 #else

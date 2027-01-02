@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <string>
-    #include <neutron/type_traits.hpp>
+    #include <neutecs/type_traits.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -186,5 +186,5 @@ extern "C++" int test_type_traits_is_convertible_to_function_pointer() {
     test_unconvertible_functor_is_not_converted();
     test_void_lambda_converts_to_nullary_pointer();
     test_unconvertible_callables_remain_callable();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

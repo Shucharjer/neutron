@@ -1,33 +1,33 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <cstdint>
     #include <limits>
     #include <sstream>
     #include <string_view>
-    #include <neutron/args.hpp>
+    #include <neutecs/args.hpp>
 #endif
 #include "require.hpp"
 
 namespace {
 
-using number = neutron::option<"-", "n", std::int64_t>;
-using size   = neutron::option<"--", "size", std::uint64_t>;
-using name   = neutron::option<"--", "name", std::string_view>;
-using help   = neutron::option<"--", "help", bool>;
-using args   = neutron::options<number, size, name, help>;
+using number = neutecs::option<"-", "n", std::int64_t>;
+using size   = neutecs::option<"--", "size", std::uint64_t>;
+using name   = neutecs::option<"--", "name", std::string_view>;
+using help   = neutecs::option<"--", "help", bool>;
+using args   = neutecs::options<number, size, name, help>;
 
 template <typename... Opts>
-concept valid_options = requires { typename neutron::options<Opts...>; };
+concept valid_options = requires { typename neutecs::options<Opts...>; };
 
 static_assert(number::option_name == "n");
 static_assert(name::option_prefix == "--");
 static_assert(!valid_options<int>);
 static_assert(!valid_options<number, number>);
-static_assert(!valid_options<size, neutron::option<"--", "size", int>>);
-static_assert(!valid_options<size, neutron::option<"-", "-size", int>>);
+static_assert(!valid_options<size, neutecs::option<"--", "size", int>>);
+static_assert(!valid_options<size, neutecs::option<"-", "-size", int>>);
 
 void test_parse() {
     args parsed;
@@ -119,5 +119,5 @@ extern "C++" int test_args_options() {
     test_parse();
     test_invalid_options();
     test_limits_and_usage();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

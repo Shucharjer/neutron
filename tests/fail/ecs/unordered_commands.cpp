@@ -2,14 +2,14 @@
 // A system taking `commands` is not ordered with another one of its stage.
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <memory>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 
-using namespace neutron;
+using namespace neutecs;
 
 void spawn(commands) {}
 void other() {}

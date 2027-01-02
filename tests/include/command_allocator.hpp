@@ -7,7 +7,7 @@
 #endif
 
 extern "C++" {
-namespace neutron_test {
+namespace neutecs_test {
 
 struct command_allocation_state {
     std::atomic<int> blocks{ 0 };
@@ -55,5 +55,5 @@ struct command_allocator {
         return state == other.state;
     }
 };
-} // namespace neutron_test
+} // namespace neutecs_test
 }

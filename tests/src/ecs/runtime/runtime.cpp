@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <atomic>
@@ -10,16 +10,16 @@
     #include <thread>
     #include <utility>
     #include <vector>
-    #include <neutron/detail/ecs/runtime/runtime.hpp>
-    #include <neutron/ecs.hpp>
-    #include <neutron/execution.hpp>
+    #include <neutecs/detail/ecs/runtime/runtime.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/execution.hpp>
 #endif
 #include "command_allocator.hpp"
 #include "require.hpp"
 #include "thread_pool.hpp"
 
 using namespace std::chrono_literals;
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -81,7 +81,7 @@ struct payload {
 };
 
 namespace {
-using counted_allocator = neutron_test::command_allocator<std::byte>;
+using counted_allocator = neutecs_test::command_allocator<std::byte>;
 void record_and_stop(basic_command_list<counted_allocator>) { end_run(); }
 
 void test_runtime_resolves_command_buffers() {
@@ -91,9 +91,9 @@ void test_runtime_resolves_command_buffers() {
     constexpr auto fixed =
         world_desc |
         add_systems<startup, { &record_and_stop, invoke_parallel<4> }>;
-    using alloc = neutron_test::command_allocator<std::byte>;
+    using alloc = neutecs_test::command_allocator<std::byte>;
     execution::inline_scheduler scheduler;
-    neutron_test::command_allocation_state allocations;
+    neutecs_test::command_allocation_state allocations;
     payload hooks;
     run_done = false;
     auto rt  = make_runtime<fixed>(scheduler, &hooks, alloc{ &allocations });
@@ -586,5 +586,5 @@ extern "C++" int test_ecs_runtime_runtime() {
     test_payload_can_decline_the_first_frame();
     test_run_may_only_be_called_once();
     test_a_frame_hops_onto_the_scheduler_once();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

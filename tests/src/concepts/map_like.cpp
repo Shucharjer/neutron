@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <map>
     #include <ranges>
@@ -8,11 +8,11 @@ import neutron;
     #include <unordered_map>
     #include <utility>
     #include <vector>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -65,4 +65,4 @@ static_assert(!map_like<std::pair<const int, int>>);
 
 } // namespace
 
-extern "C++" int test_concepts_map_like() { return neutron_test::result(); }
+extern "C++" int test_concepts_map_like() { return neutecs_test::result(); }

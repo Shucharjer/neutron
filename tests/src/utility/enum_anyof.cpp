@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstdint>
     #include <initializer_list>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -98,5 +98,5 @@ void test_named_initializer_list_is_accepted() {
 extern "C++" int test_utility_enum_anyof() {
     test_runtime_values_match_listed_bits();
     test_named_initializer_list_is_accepted();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

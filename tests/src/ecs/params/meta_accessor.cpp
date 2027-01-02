@@ -1,17 +1,17 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
 struct position {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x, y, z;
 };
 
-using namespace neutron;
+using namespace neutecs;
 
 int updates = 0;
 
@@ -35,5 +35,5 @@ extern "C++" int test_ecs_params_meta_accessor() {
     } dummy;
     require(make_runtime<desc>(sch, &dummy).run() == 0);
     require(updates == 1);
-    return neutron_test::result();
+    return neutecs_test::result();
 }

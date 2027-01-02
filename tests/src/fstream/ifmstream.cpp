@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
@@ -11,13 +11,13 @@
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/fstream.hpp>
+    #include <neutecs/fstream.hpp>
 #endif
 #include "require.hpp"
 #include "temp_file.hpp"
 
-using namespace neutron;
-using neutron_test::temp_file;
+using namespace neutecs;
+using neutecs_test::temp_file;
 
 namespace {
 
@@ -289,5 +289,5 @@ extern "C++" int test_fstream_ifmstream() {
     test_a_missing_file_sets_failbit();
     test_move_transfers_the_file();
     test_swap_exchanges_files();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

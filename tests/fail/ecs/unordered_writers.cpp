@@ -2,14 +2,14 @@
 // Two systems of a stage write the same resource without being ordered.
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <memory>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 
-using namespace neutron;
+using namespace neutecs;
 
 struct score {
     using resource_concept = resource_tag;

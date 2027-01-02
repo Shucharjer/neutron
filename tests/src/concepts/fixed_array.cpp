@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <cstddef>
     #include <span>
     #include <vector>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -62,4 +62,4 @@ static_assert(std::is_same_v<decltype(fixed_size<int[4]>), const std::size_t>);
 
 } // namespace
 
-extern "C++" int test_concepts_fixed_array() { return neutron_test::result(); }
+extern "C++" int test_concepts_fixed_array() { return neutecs_test::result(); }

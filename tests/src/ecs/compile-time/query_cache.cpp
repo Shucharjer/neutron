@@ -1,14 +1,14 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <concepts>
     #include <type_traits>
-    #include <neutron/detail/ecs/compile-time/collect_params.hpp>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/detail/ecs/compile-time/collect_params.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -17,7 +17,7 @@ using enum stage;
 } // namespace
 
 template <>
-inline constexpr bool ::neutron::as_component<int> = true;
+inline constexpr bool ::neutecs::as_component<int> = true;
 
 void noop() {
     //
@@ -83,5 +83,5 @@ extern "C++" int test_ecs_compile_time_query_cache() {
         static_assert(std::same_as<deducing, type_list<query<with<int>>>>);
     }
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

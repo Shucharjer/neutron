@@ -1,11 +1,11 @@
 // Use string literals as template arguments.
 #include <string_view>
 #include <type_traits>
-#include <neutron/print.hpp>
-#include <neutron/string.hpp>
+#include <neutecs/print.hpp>
+#include <neutecs/string.hpp>
 
 /// A value tagged with a compile-time name.
-template <neutron::tstring Name, typename Ty>
+template <neutecs::tstring Name, typename Ty>
 struct field {
     static constexpr std::string_view name = Name.view();
     Ty value;
@@ -20,5 +20,5 @@ static_assert(health::name == "health");
 
 int main() {
     const health hp{ 87.5F };
-    neutron::println("{} = {}", health::name, hp.value);
+    neutecs::println("{} = {}", health::name, hp.value);
 }

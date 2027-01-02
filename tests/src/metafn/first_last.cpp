@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_first_last() {
     // First and last element of a list.
@@ -16,5 +16,5 @@ extern "C++" int test_metafn_first_last() {
     static_assert(
         std::same_as<type_list_last_t<type_list<int, char, double>>, double>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

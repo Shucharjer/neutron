@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -43,4 +43,4 @@ static_assert(!excluding<const void, void>);
 
 } // namespace
 
-extern "C++" int test_concepts_excluding() { return neutron_test::result(); }
+extern "C++" int test_concepts_excluding() { return neutecs_test::result(); }

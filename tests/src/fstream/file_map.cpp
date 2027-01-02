@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
@@ -9,18 +9,18 @@
     #include <system_error>
     #include <type_traits>
     #include <utility>
-    #include <neutron/fstream.hpp>
+    #include <neutecs/fstream.hpp>
 #endif
 #include "require.hpp"
 #include "temp_file.hpp"
 
-using namespace neutron;
-using neutron_test::temp_file;
+using namespace neutecs;
+using neutecs_test::temp_file;
 
 namespace {
 
 /// Content used by the round trip; the terminating null is written too.
-constexpr char text[] = "neutron"; // NOLINT(modernize-avoid-c-arrays)
+constexpr char text[] = "neutecs"; // NOLINT(modernize-avoid-c-arrays)
 
 constexpr std::size_t grown_size = 4096;
 
@@ -113,5 +113,5 @@ extern "C++" int test_fstream_file_map() {
     test_opening_missing_file_throws();
     test_move_transfers_the_mapping();
     test_read_only_map_exposes_const_bytes();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

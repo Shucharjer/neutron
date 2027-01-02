@@ -1,8 +1,8 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/lockfree.hpp>
+    #include <neutecs/lockfree.hpp>
 #endif
 #include "require.hpp"
 
@@ -17,4 +17,4 @@ import neutron;
 //     }
 // });
 
-extern "C++" int test_lockfree_mpsc_queue() { return neutron_test::result(); }
+extern "C++" int test_lockfree_mpsc_queue() { return neutecs_test::result(); }

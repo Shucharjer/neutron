@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_expose() {
     // Expands matching specializations one level.
@@ -27,5 +27,5 @@ extern "C++" int test_metafn_expose() {
     // ignore_cvref strips references and cv-qualifiers.
     static_assert(std::same_as<ignore_cvref<const int&, int>::type, int>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

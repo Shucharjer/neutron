@@ -1,14 +1,14 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "app.hpp"
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -60,5 +60,5 @@ extern "C++" int test_ecs_compile_time_desc() {
     empty_application::create() |
         run_worlds<desc1, desc2, desc3, desc4, desc5, desc6>();
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

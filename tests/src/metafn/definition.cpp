@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_definition() {
     // List detection.
@@ -31,5 +31,5 @@ extern "C++" int test_metafn_definition() {
     static_assert(std::same_as<
                   tagged_value_list<int, 1, 2>::value_list, value_list<1, 2>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

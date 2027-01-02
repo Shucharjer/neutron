@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <string>
     #include <type_traits>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -109,5 +109,5 @@ void test_values_are_deduced_at_runtime() {
 extern "C++" int test_utility_spreader() {
     test_overloads_are_selected_by_type_count();
     test_values_are_deduced_at_runtime();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

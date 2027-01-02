@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/stop_token.hpp>
+    #include <neutecs/stop_token.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -100,5 +100,5 @@ extern "C++" int test_stop_token_stop_token() {
     test_inplace_callback_runs_on_stop_request();
     test_inplace_callback_registered_after_stop_runs_immediately();
     test_stop_source_request_reaches_the_token();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

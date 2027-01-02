@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <algorithm>
@@ -8,11 +8,11 @@
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/ranges.hpp>
+    #include <neutecs/ranges.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -300,5 +300,5 @@ extern "C++" int test_ranges_adaptor_closure() {
     test_composition_forwards_closure_category();
     test_move_only_closure();
     test_move_only_composition();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

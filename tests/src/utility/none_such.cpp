@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <type_traits>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -45,5 +45,5 @@ void test_pointers_to_it_can_be_held() {
 
 extern "C++" int test_utility_none_such() {
     test_pointers_to_it_can_be_held();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

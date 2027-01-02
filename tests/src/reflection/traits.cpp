@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <map>
@@ -8,12 +8,12 @@ import neutron;
     #include <tuple>
     #include <type_traits>
     #include <vector>
-    #include <neutron/concepts.hpp>
-    #include <neutron/reflection.hpp>
+    #include <neutecs/concepts.hpp>
+    #include <neutecs/reflection.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Every field of type_traits_of<T>() agrees with the matching standard trait.
 template <typename T>
@@ -71,5 +71,5 @@ extern "C++" int test_reflection_traits() {
     test_traits<std::map<int, std::string>>();
     test_traits<std::vector<int>>();
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

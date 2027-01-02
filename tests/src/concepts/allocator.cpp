@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <memory>
     #include <memory_resource>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -199,5 +199,5 @@ extern "C++" int test_concepts_allocator() {
     test_stateless_allocators_compare_equal();
     test_rebound_copy_compares_equal();
     test_allocated_storage_is_writable();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -3,7 +3,7 @@
     "include"
   ],
   "sources": [
-    "single_header/neutron.hpp.in"
+    "single_header/neutecs.hpp.in"
   ],
-  "target": "single_header/include/neutron.hpp"
+  "target": "single_header/include/neutecs.hpp"
 }

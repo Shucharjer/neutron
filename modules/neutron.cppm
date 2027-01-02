@@ -1,26 +1,26 @@
 /**
- * @file neutron.cppm
- * @brief The module interface unit of the named module `neutron`.
+ * @file neutecs.cppm
+ * @brief The module interface unit of the named module `neutecs`.
  *
  * The standard library and the execution backend are imported as modules,
- * and the headers of neutron are compiled in the purview with
- * `ATOM_BUILDING_MODULE` defined: their own includes of non-neutron headers
+ * and the headers of neutecs are compiled in the purview with
+ * `ATOM_BUILDING_MODULE` defined: their own includes of non-neutecs headers
  * are skipped, and only the declarations marked with `ATOM_EXPORT` are
  * exported. The global module fragment only holds what has no module form:
  * headers for macros, platform headers and optional third-party libraries.
  */
 module;
 
-// Before any header of neutron: `ATOM_EXPORT` is defined on the first
+// Before any header of neutecs: `ATOM_EXPORT` is defined on the first
 // inclusion of the macros.
 #define ATOM_BUILDING_MODULE
 
-// Macros used by neutron, which modules do not export.
+// Macros used by neutecs, which modules do not export.
 #include <cassert>
 #include <cerrno>
 #include <version>
 
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 
 // `std::meta` is not part of the `std` module yet.
 #if ATOM_HAS_REFLECTION
@@ -60,7 +60,7 @@ module;
     #include <sol/sol.hpp>
 #endif
 
-export module neutron;
+export module neutecs;
 
 import std;
 
@@ -70,5 +70,5 @@ export import stdexec;
 export import beman.execution;
 #endif
 
-// Generated in the build tree: every public header of neutron.
-#include "neutron_all.hpp"
+// Generated in the build tree: every public header of neutecs.
+#include "neutecs_all.hpp"

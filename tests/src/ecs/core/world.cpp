@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -26,5 +26,5 @@ void test_world_without_systems_is_constructible() {
 
 extern "C++" int test_ecs_core_world() {
     test_world_without_systems_is_constructible();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

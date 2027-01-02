@@ -1,17 +1,17 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <string>
     #include <tuple>
     #include <type_traits>
     #include <utility>
-    #include <neutron/tuple.hpp>
+    #include <neutecs/tuple.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -88,5 +88,5 @@ void test_get_last_writes_only_the_last_match() {
 extern "C++" int test_tuple_last() {
     test_get_last_refers_to_the_last_match();
     test_get_last_writes_only_the_last_match();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

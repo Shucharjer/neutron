@@ -2,19 +2,19 @@
 #include <cstdint>
 #include <unordered_map>
 #include <benchmark/benchmark.h>
-#include <neutron/bytell_hash_map.hpp>
-#include <neutron/flat_hash_map.hpp>
-#include <neutron/shift_map.hpp>
-#include <neutron/sparse_map.hpp>
+#include <neutecs/bytell_hash_map.hpp>
+#include <neutecs/flat_hash_map.hpp>
+#include <neutecs/shift_map.hpp>
+#include <neutecs/sparse_map.hpp>
 
 // do NOT use 64 bits integer for sparse_map or shift_map!!!
 using key_type                  = std::uint32_t;
 using mapped_t                  = std::uint32_t;
 using std_unordered_map_t       = std::unordered_map<key_type, mapped_t>;
-using neutron_flat_hash_map_t   = neutron::flat_hash_map<key_type, mapped_t>;
-using neutron_bytell_hash_map_t = neutron::bytell_hash_map<key_type, mapped_t>;
-using neutron_sparse_map_t      = neutron::shift_map<key_type, mapped_t>;
-using neutron_shift_map_t       = neutron::shift_map<key_type, mapped_t>;
+using neutecs_flat_hash_map_t   = neutecs::flat_hash_map<key_type, mapped_t>;
+using neutecs_bytell_hash_map_t = neutecs::bytell_hash_map<key_type, mapped_t>;
+using neutecs_sparse_map_t      = neutecs::shift_map<key_type, mapped_t>;
+using neutecs_shift_map_t       = neutecs::shift_map<key_type, mapped_t>;
 
 [[nodiscard]] constexpr key_type mix_key(key_type value) noexcept {
     value ^= value >> 16;
@@ -87,21 +87,21 @@ static void bm_hash_map_erase(benchmark::State& state) {
     state.SetItemsProcessed(state.iterations());
 }
 
-#define NEUTRON_BENCHMARK_HASH_MAP_OPERATION(operation, map_type)              \
+#define NEUTECS_BENCHMARK_HASH_MAP_OPERATION(operation, map_type)              \
     BENCHMARK_TEMPLATE(operation, map_type)->Unit(benchmark::kNanosecond);
 
-#define NEUTRON_BENCHMARK_HASH_MAP(map_type)                                   \
-    NEUTRON_BENCHMARK_HASH_MAP_OPERATION(bm_hash_map_insert, map_type)         \
-    NEUTRON_BENCHMARK_HASH_MAP_OPERATION(bm_hash_map_find, map_type)           \
-    NEUTRON_BENCHMARK_HASH_MAP_OPERATION(bm_hash_map_erase, map_type)
+#define NEUTECS_BENCHMARK_HASH_MAP(map_type)                                   \
+    NEUTECS_BENCHMARK_HASH_MAP_OPERATION(bm_hash_map_insert, map_type)         \
+    NEUTECS_BENCHMARK_HASH_MAP_OPERATION(bm_hash_map_find, map_type)           \
+    NEUTECS_BENCHMARK_HASH_MAP_OPERATION(bm_hash_map_erase, map_type)
 
-NEUTRON_BENCHMARK_HASH_MAP(std_unordered_map_t)
-NEUTRON_BENCHMARK_HASH_MAP(neutron_flat_hash_map_t)
-NEUTRON_BENCHMARK_HASH_MAP(neutron_bytell_hash_map_t)
-NEUTRON_BENCHMARK_HASH_MAP(neutron_sparse_map_t)
-NEUTRON_BENCHMARK_HASH_MAP(neutron_shift_map_t)
+NEUTECS_BENCHMARK_HASH_MAP(std_unordered_map_t)
+NEUTECS_BENCHMARK_HASH_MAP(neutecs_flat_hash_map_t)
+NEUTECS_BENCHMARK_HASH_MAP(neutecs_bytell_hash_map_t)
+NEUTECS_BENCHMARK_HASH_MAP(neutecs_sparse_map_t)
+NEUTECS_BENCHMARK_HASH_MAP(neutecs_shift_map_t)
 
-#undef NEUTRON_BENCHMARK_HASH_MAP
-#undef NEUTRON_BENCHMARK_HASH_MAP_OPERATION
+#undef NEUTECS_BENCHMARK_HASH_MAP
+#undef NEUTECS_BENCHMARK_HASH_MAP_OPERATION
 
 BENCHMARK_MAIN();

@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <type_traits>
     #include <variant>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 template <auto V>
 struct double_value {
@@ -43,5 +43,5 @@ extern "C++" int test_metafn_convert() {
                       std::add_pointer, tagged_type_list<int, char, double>>,
                   tagged_type_list<int, char*, double*>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

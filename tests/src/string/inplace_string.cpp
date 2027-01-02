@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstring>
     #include <format>
     #include <string_view>
     #include <type_traits>
-    #include <neutron/string.hpp>
+    #include <neutecs/string.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -54,5 +54,5 @@ extern "C++" int test_string_inplace_string() {
     test_assign();
     test_copy_as_bytes();
     test_format();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

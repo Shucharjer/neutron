@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
     #include <utility>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_substitute() {
     static_assert(std::same_as<
@@ -24,5 +24,5 @@ extern "C++" int test_metafn_substitute() {
             type_list_substitute_t<std::tuple<int, float, int>, int, long>,
             std::tuple<long, float, long>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <coroutine>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -290,5 +290,5 @@ void test_await_transform_supplies_the_awaiter() {
 extern "C++" int test_concepts_awaitable() {
     test_co_await_resumes_with_awaiter_values();
     test_await_transform_supplies_the_awaiter();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

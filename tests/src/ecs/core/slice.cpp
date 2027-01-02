@@ -1,20 +1,20 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
-    #include "neutron/detail/ecs/core/slice.hpp"
+    #include "neutecs/detail/ecs/core/slice.hpp"
     #include <span>
     #include <string>
-    #include <neutron/ecs.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 template <>
-inline constexpr bool neutron::as_component<int> = true;
+inline constexpr bool neutecs::as_component<int> = true;
 template <>
-constexpr bool neutron::as_component<std::string> = true;
+constexpr bool neutecs::as_component<std::string> = true;
 
 namespace {
 
@@ -100,5 +100,5 @@ extern "C++" int test_ecs_core_slice() {
     test_slice_views_trivial_components();
     test_slice_views_heap_owning_components();
     test_slice_taken_early_follows_later_changes();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

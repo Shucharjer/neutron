@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_element() {
     // Indexed access is zero-based.
@@ -23,5 +23,5 @@ extern "C++" int test_metafn_element() {
                   decltype(value_list_element_v<1, value_list<0, 2U, false>>),
                   const unsigned int>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

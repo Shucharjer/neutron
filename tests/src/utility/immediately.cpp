@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <type_traits>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -54,5 +54,5 @@ void test_only_tagged_calls_run_immediately() {
 
 extern "C++" int test_utility_immediately() {
     test_only_tagged_calls_run_immediately();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

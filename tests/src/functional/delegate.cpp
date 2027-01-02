@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/functional.hpp>
+    #include <neutecs/functional.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -21,5 +21,5 @@ void test_delegate_binds_stateless_lambda() {
 
 extern "C++" int test_functional_delegate() {
     test_delegate_binds_stateless_lambda();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

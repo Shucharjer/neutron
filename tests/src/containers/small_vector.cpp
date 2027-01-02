@@ -1,17 +1,17 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <iterator>
     #include <string>
     #include <utility>
     #include <vector>
-    #include <neutron/small_vector.hpp>
+    #include <neutecs/small_vector.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -422,5 +422,5 @@ extern "C++" int test_containers_small_vector() {
 
     test_emplace_back_forwards_constructor_arguments();
     test_iterators_visit_every_element();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

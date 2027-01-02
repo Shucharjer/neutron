@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <array>
@@ -14,12 +14,12 @@ import neutron;
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/ranges.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/ranges.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 /// Aggregate exposing its members through a member get.
 struct point {
@@ -47,7 +47,7 @@ struct std::tuple_element<Index, point> {
 
 namespace {
 
-namespace nv = neutron::ranges::views;
+namespace nv = neutecs::ranges::views;
 
 using pair_vec  = std::vector<std::pair<int, std::string>>;
 using tuple_vec = std::vector<std::tuple<int, std::string, double>>;
@@ -544,5 +544,5 @@ extern "C++" int test_ranges_views_elements_view() {
     test_conversion_to_container();
     test_member_get_elements();
     test_compressed_pair_elements();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

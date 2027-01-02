@@ -1,18 +1,18 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <cstddef>
     #include <string>
     #include <utility>
     #include <vector>
-    #include <neutron/inplace_vector.hpp>
+    #include <neutecs/inplace_vector.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -101,5 +101,5 @@ extern "C++" int test_containers_inplace_vector() {
     test_non_trivial_element_default_constructs_empty();
     test_zero_capacity_int_vector_iterates_nothing();
     test_zero_capacity_string_vector_iterates_nothing();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

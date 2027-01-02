@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
@@ -7,13 +7,13 @@
     #include <string_view>
     #include <tuple>
     #include <utility>
-    #include <neutron/concepts.hpp>
-    #include <neutron/metafn.hpp>
-    #include <neutron/reflection.hpp>
+    #include <neutecs/concepts.hpp>
+    #include <neutecs/metafn.hpp>
+    #include <neutecs/reflection.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_reflection_hash() {
     // name_of yields the spelled type name; hash_of hashes that name.
@@ -122,5 +122,5 @@ extern "C++" int test_reflection_hash() {
             same<hash_list_t<input, collision>, std::tuple<int, double, char>>);
     }
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

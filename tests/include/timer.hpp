@@ -1,10 +1,10 @@
 #pragma once
-// With modules, the includer imports std and neutron.
+// With modules, the includer imports std and neutecs.
 #ifndef ATOM_USES_MODULES
     #include <chrono>
     #include <cstddef>
-    #include <neutron/print.hpp>
-    #include <neutron/tstring.hpp>
+    #include <neutecs/print.hpp>
+    #include <neutecs/tstring.hpp>
 #endif
 
 template <typename Duration = std::chrono::milliseconds>
@@ -22,7 +22,7 @@ public:
         using namespace std::chrono;
         const auto now     = high_resolution_clock::now();
         const auto elapsed = duration_cast<Duration>(now - start_);
-        neutron::println("elapsed: {}", elapsed);
+        neutecs::println("elapsed: {}", elapsed);
     }
 
 private:
@@ -50,7 +50,7 @@ public:
         using namespace std::chrono;
         const auto now     = high_resolution_clock::now();
         const auto elapsed = duration_cast<Duration>(now - start_);
-        neutron::println("{} used: {}", msg_, elapsed);
+        neutecs::println("{} used: {}", msg_, elapsed);
     }
 
 private:

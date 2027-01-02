@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <cstdint>
     #include <memory>
     #include <memory_resource>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -27,4 +27,4 @@ static_assert(std::same_as<
 
 } // namespace
 
-extern "C++" int test_memory_rebind_alloc() { return neutron_test::result(); }
+extern "C++" int test_memory_rebind_alloc() { return neutecs_test::result(); }

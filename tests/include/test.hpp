@@ -5,7 +5,7 @@
 #include "test_cases.inc"
 #undef TEST_CASE
 
-namespace neutron_test {
+namespace neutecs_test {
 
 struct test_case {
     std::string_view name;
@@ -18,4 +18,4 @@ inline constexpr test_case cases[] = {
 #undef TEST_CASE
 };
 
-} // namespace neutron_test
+} // namespace neutecs_test

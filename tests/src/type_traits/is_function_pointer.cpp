@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <string>
-    #include <neutron/type_traits.hpp>
+    #include <neutecs/type_traits.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -101,5 +101,5 @@ void test_closures_are_not_called() {
 extern "C++" int test_type_traits_is_function_pointer() {
     test_function_pointers_are_called();
     test_closures_are_not_called();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

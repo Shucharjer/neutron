@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <algorithm>
@@ -9,11 +9,11 @@
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -555,5 +555,5 @@ extern "C++" int test_memory_object_pool() {
     test_typed_deletor_releases_each_allocation_once();
     test_void_deletor_receives_capacity();
     test_raw_deletor_releases_raw_allocation_once();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

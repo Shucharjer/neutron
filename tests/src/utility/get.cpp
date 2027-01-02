@@ -1,4 +1,4 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
@@ -6,11 +6,11 @@
     #include <tuple>
     #include <type_traits>
     #include <utility>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -99,15 +99,15 @@ static_assert(_get::_has_nothrow_adl_get<adl::nothrow_adl_gettible, 0>);
 
 // std::get: the value category of the tuple is kept.
 static_assert(std::is_same_v<
-              decltype(neutron::get<0>(std::declval<tuple_type&>())),
+              decltype(neutecs::get<0>(std::declval<tuple_type&>())),
               std::unique_ptr<int>&>);
 static_assert(std::is_same_v<
-              decltype(neutron::get<0>(std::declval<const tuple_type&>())),
+              decltype(neutecs::get<0>(std::declval<const tuple_type&>())),
               const std::unique_ptr<int>&>);
 static_assert(std::is_same_v<
-              decltype(neutron::get<0>(std::declval<tuple_type>())),
+              decltype(neutecs::get<0>(std::declval<tuple_type>())),
               std::unique_ptr<int>&&>);
-static_assert(noexcept(neutron::get<0>(std::declval<tuple_type>())));
+static_assert(noexcept(neutecs::get<0>(std::declval<tuple_type>())));
 
 constexpr int stored = 8;
 
@@ -134,7 +134,7 @@ void test_rvalue_only_adl_get_is_called() {
 void test_std_get_moves_out_of_rvalue_tuple() {
     tuple_type tuple{ std::make_unique<int>(42) };
 
-    auto value = neutron::get<0>(std::move(tuple));
+    auto value = neutecs::get<0>(std::move(tuple));
 
     require_or_return(value != nullptr, );
     require(*value == 42);
@@ -150,5 +150,5 @@ extern "C++" int test_utility_get() {
     test_nothrow_adl_get_is_called();
     test_rvalue_only_adl_get_is_called();
     test_std_get_moves_out_of_rvalue_tuple();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

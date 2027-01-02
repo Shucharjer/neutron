@@ -1,7 +1,7 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <cstddef>
@@ -12,11 +12,11 @@ import neutron;
     #include <stdexcept>
     #include <string>
     #include <string_view>
-    #include <neutron/string.hpp>
+    #include <neutecs/string.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -70,12 +70,12 @@ void test_formatter_prints_the_contents() {
 }
 
 void test_insertion_writes_the_contents() {
-    const short_string<16> ss = "neutron";
+    const short_string<16> ss = "neutecs";
     std::ostringstream os;
 
     os << ss;
 
-    require(os.str() == "neutron");
+    require(os.str() == "neutecs");
 }
 
 void test_extraction_reads_one_word() {
@@ -289,5 +289,5 @@ extern "C++" int test_string_short_string() {
     test_extraction_failure_sets_badbit();
     test_extraction_failure_keeps_unread_characters();
     test_extraction_failure_rethrows_the_original_exception();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

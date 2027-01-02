@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <map>
     #include <memory>
@@ -8,11 +8,11 @@ import neutron;
     #include <tuple>
     #include <utility>
     #include <vector>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -64,4 +64,4 @@ static_assert(!instance_of<std::vector<int>[2], std::vector>);
 
 } // namespace
 
-extern "C++" int test_concepts_instance_of() { return neutron_test::result(); }
+extern "C++" int test_concepts_instance_of() { return neutecs_test::result(); }

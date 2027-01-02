@@ -1,12 +1,12 @@
 // expect: a system may specify individual only once
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 
-using namespace neutron;
+using namespace neutecs;
 void system_fn() {}
 using traits =
     system_traits<decltype(system_spec{ &system_fn, individual, individual })>;

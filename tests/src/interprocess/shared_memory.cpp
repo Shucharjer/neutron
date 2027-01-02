@@ -1,7 +1,7 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <chrono>
     #include <cstddef>
@@ -11,11 +11,11 @@ import neutron;
     #include <string>
     #include <system_error>
     #include <utility>
-    #include <neutron/interprocess.hpp>
+    #include <neutecs/interprocess.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -56,7 +56,7 @@ void test_read_write_is_visible_to_read_only() {
 }
 
 void test_reopening_read_write_keeps_content() {
-    constexpr char text[] = "neutron"; // NOLINT(modernize-avoid-c-arrays)
+    constexpr char text[] = "neutecs"; // NOLINT(modernize-avoid-c-arrays)
     const auto name       = make_name("ex");
     shared_memory first(name, region_size, read_write);
     std::memcpy(first.data(), text, sizeof(text));
@@ -163,5 +163,5 @@ extern "C++" int test_interprocess_shared_memory() {
     test_kept_region_survives_its_owner();
     test_move_construction_transfers_mapping();
     test_move_assignment_transfers_ownership();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

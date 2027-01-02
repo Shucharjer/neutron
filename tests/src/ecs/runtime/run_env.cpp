@@ -1,5 +1,5 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
@@ -16,14 +16,14 @@
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/ecs.hpp>
-    #include <neutron/metafn.hpp>
-    #include "neutron/print.hpp"
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/metafn.hpp>
+    #include "neutecs/print.hpp"
 #endif
 #include "require.hpp"
 #include "thread_pool.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -941,5 +941,5 @@ extern "C++" int test_ecs_runtime_run_env() {
     test_commands_for_dead_entities_are_skipped();
     test_commands_are_seen_by_the_systems_after_them();
     test_accesses_without_conflicts_are_accepted();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

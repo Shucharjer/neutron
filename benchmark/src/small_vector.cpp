@@ -1,9 +1,9 @@
-// Benchmarks for neutron::small_vector vs std::vector
+// Benchmarks for neutecs::small_vector vs std::vector
 #include <vector>
 #include <benchmark/benchmark.h>
-#include <neutron/small_vector.hpp>
+#include <neutecs/small_vector.hpp>
 
-using namespace neutron;
+using namespace neutecs;
 
 static void BM_push_back_sbo(benchmark::State& st) {
     constexpr size_t SBO = 16;

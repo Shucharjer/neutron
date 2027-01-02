@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <array>
@@ -12,12 +12,12 @@ import neutron;
     #include <string>
     #include <utility>
     #include <vector>
-    #include <neutron/ranges.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/ranges.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -111,7 +111,7 @@ void test_elements_of_map() {
 
 void test_elements_of_compressed_pairs() {
     // `vec | std::views::keys` is ill-formed for compressed_pair, but
-    // neutron's views accept it.
+    // neutecs's views accept it.
     std::vector<cpair<int, std::string>> vec;
 
     auto keys   = vec | views::keys;
@@ -176,5 +176,5 @@ extern "C++" int test_ranges_ranges() {
     test_user_closure_composes_with_std_adaptors();
     test_closure_with_stored_end_iterator();
 #endif
-    return neutron_test::result();
+    return neutecs_test::result();
 }

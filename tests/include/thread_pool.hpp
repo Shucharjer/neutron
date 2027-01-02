@@ -4,7 +4,7 @@
     #error
 #endif
 
-// With modules, the includer imports std and neutron.
+// With modules, the includer imports std and neutecs.
 #ifndef ATOM_USES_MODULES
     #include <condition_variable>
     #include <cstddef>
@@ -16,15 +16,15 @@
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include "neutron/execution.hpp"
-    #include "neutron/stop_token.hpp"
+    #include "neutecs/execution.hpp"
+    #include "neutecs/stop_token.hpp"
 #endif
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 
 extern "C++" {
 namespace thread_pool_for_test {
 
-using namespace neutron::execution;
+using namespace neutecs::execution;
 
 class thread_pool;
 
@@ -64,7 +64,7 @@ private:
 
 class _scheduler {
 public:
-    using scheduler_concept = ::neutron::execution::scheduler_tag;
+    using scheduler_concept = ::neutecs::execution::scheduler_tag;
 
     constexpr explicit _scheduler(thread_pool* pool) noexcept : pool_(pool) {}
 
@@ -76,8 +76,8 @@ public:
 
     ATOM_ATTRS(ATOM_NODISCARD)
     constexpr auto query( // NOLINT
-        ::neutron::execution::get_forward_progress_guarantee_t) const noexcept {
-        return neutron::execution::forward_progress_guarantee::parallel;
+        ::neutecs::execution::get_forward_progress_guarantee_t) const noexcept {
+        return neutecs::execution::forward_progress_guarantee::parallel;
     }
 
 private:
@@ -94,10 +94,10 @@ public:
         // NOLINTNEXTLINE
         this->execute = [](_task_base* base) noexcept {
             auto& self  = *static_cast<_opstate*>(base);
-            auto stoken = ::neutron::get_stop_token(get_env(self.rcvr_));
+            auto stoken = ::neutecs::get_stop_token(get_env(self.rcvr_));
 
             // NOLINTNEXTLINE
-            if constexpr (neutron::unstoppable_token<decltype(stoken)>) {
+            if constexpr (neutecs::unstoppable_token<decltype(stoken)>) {
                 set_value(std::move(self.rcvr_));
             } else if (stoken.stop_requested()) {
                 set_stopped(std::move(self.rcvr_));
@@ -123,8 +123,8 @@ private:
 
 class _sender {
 public:
-    using sender_concept        = neutron::execution::sender_tag;
-    using completion_signatures = neutron::execution::completion_signatures<
+    using sender_concept        = neutecs::execution::sender_tag;
+    using completion_signatures = neutecs::execution::completion_signatures<
         set_value_t(), set_error_t(std::exception_ptr), set_stopped_t()>;
 
     // beman resolves completion signatures through a static member template

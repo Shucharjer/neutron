@@ -2,18 +2,18 @@
 #ifdef ATOM_EXECUTION
     #undef ATOM_EXECUTION
 #endif
-// With modules, the includer imports std and neutron.
+// With modules, the includer imports std and neutecs.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
     #include <memory_resource>
     #include <tuple>
-    #include <neutron/ecs.hpp>
-    #include <neutron/execution.hpp>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/execution.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "thread_pool.hpp"
 
-using commands = neutron::basic_commands<std::pmr::polymorphic_allocator<>>;
+using commands = neutecs::basic_commands<std::pmr::polymorphic_allocator<>>;
 
 class myapp {
     struct single_frame {
@@ -32,8 +32,8 @@ public:
     static myapp create() { return {}; }
     template <auto... Worlds>
     void run() {
-        using namespace neutron;
-        using namespace neutron::execution;
+        using namespace neutecs;
+        using namespace neutecs::execution;
         using enum stage;
 
         // create allocator

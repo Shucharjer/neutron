@@ -6,16 +6,16 @@
 #else
     #include <unistd.h>
 #endif
-#include <neutron/macros.hpp>
+#include <neutecs/macros.hpp>
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <exception>
     #include <iostream>
     #include <string_view>
-    #include <neutron/args.hpp>
+    #include <neutecs/args.hpp>
 #endif
 #include "test.hpp"
 
@@ -37,7 +37,7 @@ std::string_view current_test;
 
 } // namespace
 
-void neutron_test::record_failure() {
+void neutecs_test::record_failure() {
     if (failures.fetch_add(1, std::memory_order_relaxed) == 0) {
         std::cout << (terminal ? "\r\033[K[ RUN \033[31mFAILED\033[0m ] "
                                : "[ RUN FAILED ] ")
@@ -45,7 +45,7 @@ void neutron_test::record_failure() {
     }
 }
 
-void neutron_test::report_failure(
+void neutecs_test::report_failure(
     bool expected, const char* expression, const std::source_location& loc) {
     record_failure();
     std::cerr << loc.file_name() << ':' << loc.line() << ": in "
@@ -55,9 +55,9 @@ void neutron_test::report_failure(
 }
 
 int main(int argc, char** argv) {
-    using filter    = neutron::option<"--", "filter", std::string_view>;
-    using help      = neutron::option<"--", "help", bool>;
-    using arguments = neutron::options<filter, help>;
+    using filter    = neutecs::option<"--", "filter", std::string_view>;
+    using help      = neutecs::option<"--", "help", bool>;
+    using arguments = neutecs::options<filter, help>;
     arguments args;
     if (!args.parse(argc, argv) || !args.remaining.empty()) {
         arguments::print_usage(argv[0], std::cerr);
@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
 
     std::size_t total  = 0;
     std::size_t passed = 0;
-    for (const auto& test : neutron_test::cases) {
+    for (const auto& test : neutecs_test::cases) {
         if (test.name.find(args.get<filter>().value) ==
             std::string_view::npos) {
             continue;
@@ -79,23 +79,23 @@ int main(int argc, char** argv) {
         current_test = test.name;
         std::cout << "[ RUN        ] " << test.name
                   << (terminal ? "" : "\n") << std::flush;
-        neutron_test::failures.store(0, std::memory_order_relaxed);
+        neutecs_test::failures.store(0, std::memory_order_relaxed);
         ATOM_TRY {
-            if (test.invoke() != 0 && neutron_test::result() == 0) {
-                neutron_test::record_failure();
+            if (test.invoke() != 0 && neutecs_test::result() == 0) {
+                neutecs_test::record_failure();
             }
         }
 #if ATOM_ENABLE_EXCEPTIONS
         ATOM_CATCH(const std::exception& error) {
-            neutron_test::record_failure();
+            neutecs_test::record_failure();
             std::cerr << error.what() << '\n';
         }
 #endif
         ATOM_CATCH(...) {
-            neutron_test::record_failure();
+            neutecs_test::record_failure();
             std::cerr << "Unknown exception\n";
         }
-        if (neutron_test::result() == 0) {
+        if (neutecs_test::result() == 0) {
             ++passed;
             std::cout << (terminal ? "\r\033[K[ RUN \033[32mPASSED\033[0m ] "
                                    : "[ RUN PASSED ] ")

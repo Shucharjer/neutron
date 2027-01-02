@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <string>
     #include <type_traits>
     #include <utility>
-    #include <neutron/type_traits.hpp>
+    #include <neutecs/type_traits.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -109,5 +109,5 @@ void test_accessor_reads_const_owner() {
 extern "C++" int test_type_traits_same_constness() {
     test_accessor_writes_through_mutable_owner();
     test_accessor_reads_const_owner();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

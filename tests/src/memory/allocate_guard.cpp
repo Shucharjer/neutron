@@ -1,7 +1,7 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <cstdint>
@@ -9,11 +9,11 @@ import neutron;
     #include <memory_resource>
     #include <new>
     #include <type_traits>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -146,5 +146,5 @@ extern "C++" int test_memory_allocate_guard() {
     test_failed_allocation_returns_earlier_ones();
     test_released_allocations_outlive_the_guard();
     test_structured_binding_takes_ownership();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

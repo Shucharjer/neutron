@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int
     test_metafn_dedup() { // Removes duplicates, keeping the first occurrence.
@@ -28,5 +28,5 @@ extern "C++" int
                   dedup_value_list<value_list<2, 1, 3>, value_list<1, 1>>::type,
                   value_list<1, 1, 2, 3>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

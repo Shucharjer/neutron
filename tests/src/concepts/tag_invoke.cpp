@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <utility>
-    #include <neutron/concepts.hpp>
+    #include <neutecs/concepts.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -140,5 +140,5 @@ void test_non_default_constructible_tag_is_usable_directly() {
 extern "C++" int test_concepts_tag_invoke() {
     test_cpo_dispatches_on_lvalues();
     test_non_default_constructible_tag_is_usable_directly();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

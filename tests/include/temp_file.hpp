@@ -7,10 +7,10 @@
     #include <string>
     #include <system_error>
 #endif
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 
 extern "C++" {
-namespace neutron_test {
+namespace neutecs_test {
 
 /**
  * @file
@@ -25,7 +25,7 @@ public:
         static std::atomic<unsigned long long> counter{ 0 };
         const auto stamp = static_cast<unsigned long long>(
             std::chrono::steady_clock::now().time_since_epoch().count());
-        std::string name = "neutron_";
+        std::string name = "neutecs_";
         name.append(tag);
         name.push_back('_');
         name.append(std::to_string(stamp));
@@ -47,12 +47,12 @@ public:
         return path_;
     }
 
-    /// @brief The path as a string, accepted by the neutron file classes.
+    /// @brief The path as a string, accepted by the neutecs file classes.
     ATOM_ATTRS(ATOM_NODISCARD) std::string string() const { return path_.string(); }
 
 private:
     std::filesystem::path path_;
 };
 
-} // namespace neutron_test
+} // namespace neutecs_test
 }

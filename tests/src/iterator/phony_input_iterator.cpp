@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <cstddef>
@@ -15,11 +15,11 @@ import neutron;
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/iterator.hpp>
+    #include <neutecs/iterator.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -118,5 +118,5 @@ void test_deduced_container_holds_range_elements() {
 
 extern "C++" int test_iterator_phony_input_iterator() {
     test_deduced_container_holds_range_elements();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,8 +1,8 @@
 #ifndef ATOM_USES_MODULES
-    #include <neutron/lockfree.hpp>
+    #include <neutecs/lockfree.hpp>
 #else
 import std;
-import neutron;
+import neutecs;
 #endif
 
 extern "C++" int test_lockfree_cacheline_atomic() {

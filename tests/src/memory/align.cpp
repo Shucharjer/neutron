@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -36,4 +36,4 @@ static_assert(align_down(8U, 4) == 8);
 
 } // namespace
 
-extern "C++" int test_memory_align() { return neutron_test::result(); }
+extern "C++" int test_memory_align() { return neutecs_test::result(); }

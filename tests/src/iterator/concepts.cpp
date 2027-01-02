@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <cstddef>
@@ -10,11 +10,11 @@ import neutron;
     #include <list>
     #include <sstream>
     #include <vector>
-    #include <neutron/iterator.hpp>
+    #include <neutecs/iterator.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -94,21 +94,21 @@ static_assert(std::forward_iterator<nothrow_probe>);
 static_assert(std::forward_iterator<throwing_probe>);
 
 // Re-exported standard concepts: satisfied by
-static_assert(neutron::input_iterator<int*>);
-static_assert(neutron::forward_iterator<int*>);
-static_assert(neutron::random_access_iterator<int*>);
-static_assert(neutron::contiguous_iterator<int*>);
-static_assert(neutron::contiguous_iterator<std::vector<int>::iterator>);
-static_assert(neutron::random_access_iterator<std::deque<int>::iterator>);
-static_assert(neutron::forward_iterator<std::list<int>::iterator>);
-static_assert(neutron::input_iterator<std::istream_iterator<int>>);
+static_assert(neutecs::input_iterator<int*>);
+static_assert(neutecs::forward_iterator<int*>);
+static_assert(neutecs::random_access_iterator<int*>);
+static_assert(neutecs::contiguous_iterator<int*>);
+static_assert(neutecs::contiguous_iterator<std::vector<int>::iterator>);
+static_assert(neutecs::random_access_iterator<std::deque<int>::iterator>);
+static_assert(neutecs::forward_iterator<std::list<int>::iterator>);
+static_assert(neutecs::input_iterator<std::istream_iterator<int>>);
 
 // Re-exported standard concepts: rejected below the iterator's real category
-static_assert(!neutron::contiguous_iterator<std::deque<int>::iterator>);
-static_assert(!neutron::random_access_iterator<std::list<int>::iterator>);
-static_assert(!neutron::forward_iterator<std::istream_iterator<int>>);
-static_assert(!neutron::input_iterator<std::ostream_iterator<int>>);
-static_assert(!neutron::input_iterator<int>);
+static_assert(!neutecs::contiguous_iterator<std::deque<int>::iterator>);
+static_assert(!neutecs::random_access_iterator<std::list<int>::iterator>);
+static_assert(!neutecs::forward_iterator<std::istream_iterator<int>>);
+static_assert(!neutecs::input_iterator<std::ostream_iterator<int>>);
+static_assert(!neutecs::input_iterator<int>);
 
 // nothrow_forward_iterator: satisfied by pointers and standard iterators
 static_assert(nothrow_forward_iterator<int*>);
@@ -167,5 +167,5 @@ void test_probe_traverses_array() {
 extern "C++" int test_iterator_concepts() {
     test_nothrow_overload_is_preferred();
     test_probe_traverses_array();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

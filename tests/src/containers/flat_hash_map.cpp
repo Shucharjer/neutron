@@ -1,7 +1,7 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <algorithm>
     #include <bit>
@@ -16,17 +16,17 @@ import neutron;
     #include <type_traits>
     #include <utility>
     #include <vector>
-    #include <neutron/flat_hash_map.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/flat_hash_map.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
 namespace {
 
-using int_map    = neutron::flat_hash_map<int, int>;
-using string_map = neutron::flat_hash_map<std::string, std::string>;
-using int_set    = neutron::flat_hash_set<int>;
-using string_set = neutron::flat_hash_set<std::string>;
+using int_map    = neutecs::flat_hash_map<int, int>;
+using string_map = neutecs::flat_hash_map<std::string, std::string>;
+using int_set    = neutecs::flat_hash_set<int>;
+using string_set = neutecs::flat_hash_set<std::string>;
 
 /// Hash with heavy collisions: four consecutive keys share a hash value.
 struct grouped_hash {
@@ -42,7 +42,7 @@ struct constant_hash {
 
 /// Standard hash that opts into prime bucket counts.
 struct prime_hash : std::hash<int> {
-    using hash_policy = neutron::prime_number_hash_policy;
+    using hash_policy = neutecs::prime_number_hash_policy;
 };
 
 /// Stateful hasher to check that it is stored and copied.
@@ -203,7 +203,7 @@ template <bool Pocca, bool Pocma, bool Pocs>
 using id_alloc = id_allocator<std::pair<int, std::string>, Pocca, Pocma, Pocs>;
 
 template <bool Pocca, bool Pocma, bool Pocs>
-using id_map = neutron::flat_hash_map<
+using id_map = neutecs::flat_hash_map<
     int, std::string, std::hash<int>, std::equal_to<int>,
     id_alloc<Pocca, Pocma, Pocs>>;
 
@@ -763,7 +763,7 @@ void check_range_erase(int count) {
 void test_range_erase_with_std_hash() { check_range_erase<int_map>(100); }
 
 void test_range_erase_with_colliding_hash() {
-    check_range_erase<neutron::flat_hash_map<int, int, grouped_hash>>(100);
+    check_range_erase<neutecs::flat_hash_map<int, int, grouped_hash>>(100);
 }
 
 void test_erase_full_range_empties_map() {
@@ -802,18 +802,18 @@ void check_erase_and_reinsert(int count) {
 }
 
 void test_grouped_collisions_survive_erase_and_reinsert() {
-    check_erase_and_reinsert<neutron::flat_hash_map<int, int, grouped_hash>>(
+    check_erase_and_reinsert<neutecs::flat_hash_map<int, int, grouped_hash>>(
         2000);
 }
 
 void test_full_collisions_survive_erase_and_reinsert() {
-    check_erase_and_reinsert<neutron::flat_hash_map<int, int, constant_hash>>(
+    check_erase_and_reinsert<neutecs::flat_hash_map<int, int, constant_hash>>(
         6);
 }
 
 void test_erase_inside_single_cluster_keeps_others() {
     // Every key lands in the same bucket.
-    neutron::flat_hash_map<int, int, constant_hash> map;
+    neutecs::flat_hash_map<int, int, constant_hash> map;
     fill(map, 0, 6);
 
     map.erase(2);
@@ -827,8 +827,8 @@ void test_erase_inside_single_cluster_keeps_others() {
 }
 
 using pow2_map =
-    neutron::flat_hash_map<int, int, neutron::power_of_two_std_hash<int>>;
-using prime_map = neutron::flat_hash_map<int, int, prime_hash>;
+    neutecs::flat_hash_map<int, int, neutecs::power_of_two_std_hash<int>>;
+using prime_map = neutecs::flat_hash_map<int, int, prime_hash>;
 
 void test_power_of_two_policy_survives_erase_and_reinsert() {
     check_erase_and_reinsert<pow2_map>(3000);
@@ -1098,7 +1098,7 @@ void test_long_string_keys_survive_rehash() {
 
 void test_map_operations_balance_object_lifetimes() {
     {
-        neutron::flat_hash_map<tracked, tracked, tracked_hash> map;
+        neutecs::flat_hash_map<tracked, tracked, tracked_hash> map;
         for (int i = 0; i != 1000; ++i) {
             map.emplace(tracked{ i }, tracked{ i * 2 });
         }
@@ -1131,7 +1131,7 @@ void test_map_operations_balance_object_lifetimes() {
 
 void test_set_operations_balance_object_lifetimes() {
     {
-        neutron::flat_hash_set<tracked, tracked_hash> set;
+        neutecs::flat_hash_set<tracked, tracked_hash> set;
         for (int i = 0; i != 300; ++i) {
             set.emplace(i);
             set.insert(tracked{ i });
@@ -1152,12 +1152,12 @@ void test_set_operations_balance_object_lifetimes() {
 
 void test_move_only_values_survive_moves() {
     constexpr int count = 300;
-    neutron::flat_hash_map<int, std::unique_ptr<int>> map;
+    neutecs::flat_hash_map<int, std::unique_ptr<int>> map;
     for (int i = 0; i != count; ++i) {
         map.emplace(i, std::make_unique<int>(i));
     }
     map[1000] = std::make_unique<int>(1000);
-    neutron::flat_hash_map<int, std::unique_ptr<int>> target;
+    neutecs::flat_hash_map<int, std::unique_ptr<int>> target;
 
     auto moved = std::move(map);
     target     = std::move(moved);
@@ -1173,7 +1173,7 @@ void test_move_only_values_survive_moves() {
 }
 
 void test_set_stores_move_only_keys() {
-    neutron::flat_hash_set<std::unique_ptr<int>> set;
+    neutecs::flat_hash_set<std::unique_ptr<int>> set;
     auto ptr  = std::make_unique<int>(1);
     auto* raw = ptr.get();
 
@@ -1183,7 +1183,7 @@ void test_set_stores_move_only_keys() {
     require(set.begin()->get() == raw);
 }
 
-using throwing_map = neutron::flat_hash_map<int, throwing_copy>;
+using throwing_map = neutecs::flat_hash_map<int, throwing_copy>;
 
 /// Map with keys 0..99 whose values are `throwing_copy{ key }`.
 throwing_map make_throwing_source() {
@@ -1431,7 +1431,7 @@ void test_propagating_swap_exchanges_allocators() {
     require(allocators_balanced());
 }
 
-using salted_map = neutron::flat_hash_map<int, int, salted_hash, tagged_equal>;
+using salted_map = neutecs::flat_hash_map<int, int, salted_hash, tagged_equal>;
 
 constexpr std::size_t test_salt = 0x5A5A;
 constexpr int test_tag          = 7;
@@ -1634,5 +1634,5 @@ extern "C++" int test_containers_flat_hash_map() {
     test_set_erase_by_key_removes_only_that_key();
     test_set_copy_and_move();
     test_int_set_deduplicates_initializer_list();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,17 +1,17 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
     #include <limits>
     #include <stdexcept>
     #include <type_traits>
-    #include <neutron/detail/ecs/compile-time/task_plan.hpp>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/detail/ecs/compile-time/task_plan.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "command_allocator.hpp"
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -102,8 +102,8 @@ void test_runtime_count_and_overflow() {
 }
 
 void test_world_state_and_env_allocation() {
-    using alloc = neutron_test::command_allocator<std::byte>;
-    neutron_test::command_allocation_state allocations;
+    using alloc = neutecs_test::command_allocator<std::byte>;
+    neutecs_test::command_allocation_state allocations;
     {
         world_state<std::remove_cvref_t<decltype(fixed_parallel)>, alloc> state{
             alloc{ &allocations }, 3
@@ -132,5 +132,5 @@ void test_world_state_and_env_allocation() {
 extern "C++" int test_ecs_compile_time_command_pool() {
     test_runtime_count_and_overflow();
     test_world_state_and_env_allocation();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

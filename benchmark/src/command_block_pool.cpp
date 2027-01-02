@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 #include <benchmark/benchmark.h>
-#include <neutron/detail/ecs/core/command_buffer.hpp>
+#include <neutecs/detail/ecs/core/command_buffer.hpp>
 #include "command_pool_variants.hpp"
 
 namespace {
@@ -51,7 +51,7 @@ void recycle(benchmark::State& state) {
         pool.reset();
     }
 }
-using selected     = neutron::command_block_pool<std::allocator<std::byte>>;
+using selected     = neutecs::command_block_pool<std::allocator<std::byte>>;
 using compact      = lifo_pool<false, false>;
 using padded       = lifo_pool<true, false>;
 using split        = lifo_pool<false, true>;

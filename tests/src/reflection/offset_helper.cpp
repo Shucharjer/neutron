@@ -1,9 +1,9 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
     #include <cstdint>
-    #include <neutron/detail/reflection/offset_helper.hpp>
+    #include <neutecs/detail/reflection/offset_helper.hpp>
 #endif
 #include "require.hpp"
 
@@ -11,8 +11,8 @@
 // module does not contain it.
 #if !(defined(ATOM_USES_MODULES) && ATOM_HAS_REFLECTION)
 
-using neutron::_refl::_offset_mapping;
-using neutron::_refl::offset_helper;
+using neutecs::_refl::_offset_mapping;
+using neutecs::_refl::offset_helper;
 
 namespace {
 
@@ -38,5 +38,5 @@ extern "C++" int test_reflection_offset_helper() {
 #if !(defined(ATOM_USES_MODULES) && ATOM_HAS_REFLECTION)
     test_every_offset_maps_to_member_at_that_offset();
 #endif
-    return neutron_test::result();
+    return neutecs_test::result();
 }

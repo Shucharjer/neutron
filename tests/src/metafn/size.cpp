@@ -1,12 +1,12 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_size() {
     // Number of elements.
@@ -14,5 +14,5 @@ extern "C++" int test_metafn_size() {
     static_assert(type_list_size_v<type_list<>> == 0);
     static_assert(value_list_size_v<value_list<1, 2, 3>> == 3);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

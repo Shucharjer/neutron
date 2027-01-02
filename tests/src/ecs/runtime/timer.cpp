@@ -1,18 +1,18 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <array>
     #include <atomic>
     #include <chrono>
     #include <thread>
-    #include <neutron/detail/ecs/runtime/timer.hpp>
-    #include <neutron/execution.hpp>
+    #include <neutecs/detail/ecs/runtime/timer.hpp>
+    #include <neutecs/execution.hpp>
 #endif
 #include "require.hpp"
 
 using namespace std::chrono_literals;
-using namespace neutron;
+using namespace neutecs;
 using internal::timer_context;
 using timer_clock = timer_context::clock;
 
@@ -165,5 +165,5 @@ extern "C++" int test_ecs_runtime_timer() {
     test_a_stop_request_ends_a_sleep();
     test_a_sleep_that_is_already_stopped_completes_inline();
     test_stopping_one_sleep_leaves_the_others();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

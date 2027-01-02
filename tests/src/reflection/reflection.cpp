@@ -1,19 +1,19 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #if !ATOM_HAS_REFLECTION
-    #include "neutron/detail/reflection/legacy/user_macros.hpp"
+    #include "neutecs/detail/reflection/legacy/user_macros.hpp"
 #endif
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
-    #include <neutron/reflection.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/reflection.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 struct aggregate {
     int member1;
@@ -118,5 +118,5 @@ extern "C++" int test_reflection_reflection() {
     test_offsets_are_usable_member_pointers();
     test_offset_values_match_layout();
     test_member_type_matches_declared_type();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

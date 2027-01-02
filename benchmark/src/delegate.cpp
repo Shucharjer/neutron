@@ -1,8 +1,8 @@
 #include <functional>
 #include <benchmark/benchmark.h>
-#include <neutron/functional.hpp>
+#include <neutecs/functional.hpp>
 
-using namespace neutron;
+using namespace neutecs;
 
 int add(int a, int b) { return a + b; }
 struct Adder {

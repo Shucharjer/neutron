@@ -1,10 +1,10 @@
 // Compose senders and block until they complete.
 #include <utility>
-#include <neutron/execution.hpp>
-#include <neutron/print.hpp>
+#include <neutecs/execution.hpp>
+#include <neutecs/print.hpp>
 
-using namespace neutron;
-using namespace neutron::execution;
+using namespace neutecs;
+using namespace neutecs::execution;
 
 int main() {
     auto answer  = just(40) | then([](int value) {

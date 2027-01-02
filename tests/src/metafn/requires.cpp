@@ -1,13 +1,13 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <type_traits>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_requires() {
     // True only when every element satisfies the predicate.
@@ -16,5 +16,5 @@ extern "C++" int test_metafn_requires() {
     static_assert(!type_list_requires_recurse_v<
                   std::is_integral, type_list<int, double>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

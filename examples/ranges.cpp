@@ -2,8 +2,8 @@
 #include <ranges>
 #include <utility>
 #include <vector>
-#include <neutron/print.hpp>
-#include <neutron/ranges.hpp>
+#include <neutecs/print.hpp>
+#include <neutecs/ranges.hpp>
 
 /// Multiplies every element of a range by a factor.
 struct scale_fn {
@@ -18,7 +18,7 @@ struct scale_fn {
 
 /// `range | scale(n)`; the factor is stored in the closure.
 constexpr auto scale(int factor) {
-    return neutron::make_closure<scale_fn>(factor);
+    return neutecs::make_closure<scale_fn>(factor);
 }
 
 int main() {
@@ -28,10 +28,10 @@ int main() {
     };
 
     auto result = numbers | std::views::filter(is_odd) | scale(10) |
-                  neutron::ranges::to<std::vector>();
+                  neutecs::ranges::to<std::vector>();
 
     for (const int value : result) {
-        neutron::print("{} ", value);
+        neutecs::print("{} ", value);
     }
-    neutron::println("");
+    neutecs::println("");
 }

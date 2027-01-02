@@ -1,12 +1,12 @@
-#include "neutron/detail/utility/macros.hpp"
+#include "neutecs/detail/utility/macros.hpp"
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <memory>
     #include <new>
-    #include <neutron/detail/memory/using_allocator.hpp>
+    #include <neutecs/detail/memory/using_allocator.hpp>
 #endif
 #include "require.hpp"
 
@@ -41,7 +41,7 @@ void test_partial_construction_rolls_back() {
     std::allocator<tracked> alloc;
     std::array<tracked, 2> elements;
     auto* source = elements.data();
-    auto* dst    = neutron::allocate(alloc, 2);
+    auto* dst    = neutecs::allocate(alloc, 2);
     auto check   = [](auto construct) {
         tracked::budget = 1;
         bool thrown     = false;
@@ -51,41 +51,41 @@ void test_partial_construction_rolls_back() {
         require(tracked::alive == 2);
     };
     check([&] {
-        neutron::uninitialized_default_construct_n_using_allocator(
+        neutecs::uninitialized_default_construct_n_using_allocator(
             alloc, dst, 2);
     });
     check([&] {
-        neutron::uninitialized_value_construct_n_using_allocator(alloc, dst, 2);
+        neutecs::uninitialized_value_construct_n_using_allocator(alloc, dst, 2);
     });
     check([&] {
-        neutron::uninitialized_fill_n_using_allocator(alloc, dst, 2, *source);
+        neutecs::uninitialized_fill_n_using_allocator(alloc, dst, 2, *source);
     });
     check([&] {
-        neutron::uninitialized_copy_using_allocator(
+        neutecs::uninitialized_copy_using_allocator(
             alloc, source, source + 2, dst);
     });
     check([&] {
-        neutron::uninitialized_copy_using_allocator(
+        neutecs::uninitialized_copy_using_allocator(
             alloc, throwing_iterator{ source }, throwing_iterator{ source + 2 },
             dst);
     });
-    neutron::deallocate(alloc, dst, 2);
+    neutecs::deallocate(alloc, dst, 2);
 }
 
 void test_successful_construction() {
     std::allocator<int> alloc;
-    auto* dst = neutron::allocate(alloc, 2);
+    auto* dst = neutecs::allocate(alloc, 2);
     require(
-        neutron::uninitialized_value_construct_n_using_allocator(
+        neutecs::uninitialized_value_construct_n_using_allocator(
             alloc, dst, 2) == dst + 2);
     require(dst[0] == 0 && dst[1] == 0);
     std::destroy_n(dst, 2);
     require(
-        neutron::uninitialized_fill_n_using_allocator(alloc, dst, 2, 4) ==
+        neutecs::uninitialized_fill_n_using_allocator(alloc, dst, 2, 4) ==
         dst + 2);
     require(dst[0] == 4 && dst[1] == 4);
     std::destroy_n(dst, 2);
-    neutron::deallocate(alloc, dst, 2);
+    neutecs::deallocate(alloc, dst, 2);
 }
 
 } // namespace
@@ -94,5 +94,5 @@ extern "C++" int test_memory_using_allocator() {
     test_partial_construction_rolls_back();
     require(tracked::alive == 0);
     test_successful_construction();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <cstdint>
     #include <limits>
     #include <type_traits>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -130,5 +130,5 @@ void test_values_round_trip_without_truncation() {
 
 extern "C++" int test_utility_packed_uint() {
     test_values_round_trip_without_truncation();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

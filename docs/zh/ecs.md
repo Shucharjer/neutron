@@ -2,7 +2,7 @@
 
 本文先介绍推荐的应用集成方式, 再展开数据存储、查询、系统调度、直接世界操作和编译期实现.
 
-相关头文件为 [`<neutron/ecs.hpp>`](../../include/neutron/ecs.hpp).
+相关头文件为 [`<neutecs/ecs.hpp>`](../../include/neutecs/ecs.hpp).
 
 ## 目录
 
@@ -43,7 +43,7 @@
 以下为一个不能编译的接口示例. 示例省略了 `app`、scheduler provider、payload 和内存资源的具体实现, 因此不能直接编译，但展示了各层接口如何衔接：
 
 ```cpp
-using namespace neutron;
+using namespace neutecs;
 
 struct Position {
     using component_concept = component_tag;
@@ -93,7 +93,7 @@ int main(int argc, char* argv[]) {
 
 ### 实体
 
-在使用完整 `neutron` 的情况下, 所遇到的实体多为 `entity_t` 或 `future_entity_t`, 它是一个划分实体身份的 id, 除此以外不存储任何具体信息.  
+在使用完整 `neutecs` 的情况下, 所遇到的实体多为 `entity_t` 或 `future_entity_t`, 它是一个划分实体身份的 id, 除此以外不存储任何具体信息.  
 
 ### 组件
 
@@ -102,7 +102,7 @@ int main(int argc, char* argv[]) {
 以下是一个组件标记示例：
 
 ```cpp
-using namespace neutron;
+using namespace neutecs;
 
 struct Position {
     using component_concept = component_tag;
@@ -273,7 +273,7 @@ void fn(res<int&> res) {
 
 #### `meta_accessor`: 元数据访问
 
-在 `neutron` 中的大部分实体操作都通过模板实现, 这意味着高性能, 但问题是有时我们也需要一定的灵活性, 所以我们提供了 `meta_accessor` 来实现非侵入式的数据交互.  
+在 `neutecs` 中的大部分实体操作都通过模板实现, 这意味着高性能, 但问题是有时我们也需要一定的灵活性, 所以我们提供了 `meta_accessor` 来实现非侵入式的数据交互.  
 
 ```c++
 void fn(commands cmds, meta_accessor accessor) {
@@ -320,18 +320,18 @@ inline constexpr add_systems_t<Stage, Requires...> add_systems;
 ##### `when_stopped` 与 `when_error`
 
 ```cpp
-void load(neutron::stop_request stop);
+void load(neutecs::stop_request stop);
 void validate();
 void publish();
 void on_cancel();
 void recover();
 
-constexpr auto desc = neutron::world_desc | neutron::add_systems<
-    neutron::stage::update, &load,
-    { &validate, neutron::after<&load> },
-    { &publish, neutron::after<&validate> },
-    { &on_cancel, neutron::when_stopped<&load> },
-    { &recover, neutron::when_error<&load, &validate> }>;
+constexpr auto desc = neutecs::world_desc | neutecs::add_systems<
+    neutecs::stage::update, &load,
+    { &validate, neutecs::after<&load> },
+    { &publish, neutecs::after<&validate> },
+    { &on_cancel, neutecs::when_stopped<&load> },
+    { &recover, neutecs::when_error<&load, &validate> }>;
 ```
 
 条件约束会建立同一阶段内的依赖。处理系统等待所有前驱结束，任一指定系统匹配时执行一次。
@@ -388,7 +388,7 @@ inline constexpr enabled_features_t<enable_render_t> enable_render;
 
 ## 底层接口
 
-在通常情况下优先使用 descriptor / runtime 的高层接口, 但如果为了细粒度控制, neutron 同样提供了支持.  
+在通常情况下优先使用 descriptor / runtime 的高层接口, 但如果为了细粒度控制, neutecs 同样提供了支持.  
 
 ### `archetype`
 
@@ -417,11 +417,11 @@ Spec 类型使用相同的解析路径.
 
 ```cpp
 template <>
-struct neutron::param_spec<ScoreWriter> : neutron::param_spec_base<
+struct neutecs::param_spec<ScoreWriter> : neutecs::param_spec_base<
     false,
-    neutron::data_access<
-        neutron::access_domain::resource,
-        neutron::request_accessibility<Score&>>> {};
+    neutecs::data_access<
+        neutecs::access_domain::resource,
+        neutecs::request_accessibility<Score&>>> {};
 ```
 
 `access_domain` 区分组件、世界资源和全局数据. `request_accessibility<T>`
@@ -456,7 +456,7 @@ struct neutron::param_spec<ScoreWriter> : neutron::param_spec_base<
 需要说明的是：
 
 - 基准结果基于 MIT 协议仓库 [abeimler/ecs_benchmark](https://github.com/abeimler/ecs_benchmark) 修改得到, 并非本仓库 `benchmark` 目录的输出.
-- 所用 `neutron` 版本为 `bfa6c9e0cd008d53bb96e02e654a307eff2860e5`, 早于当前版本；当前版本已加入查询缓存 `slice`.
+- 所用 `neutecs` 版本为 `bfa6c9e0cd008d53bb96e02e654a307eff2860e5`, 早于当前版本；当前版本已加入查询缓存 `slice`.
 - 测试代码、数据规模和版本均可能与当前实现不同, 结果只用于观察趋势.
 
 ### 实体创建与结构变更
@@ -527,4 +527,4 @@ struct neutron::param_spec<ScoreWriter> : neutron::param_spec_base<
 
 ![Complex systems update mixed entities](../image/ComplexSystemsUpdateMixedEntities.svg)
 
-这些图适合观察趋势, 不能代表绝对性能。要分析 `neutron` 的实际表现，应结合具体的系统数量、组件大小和结构变化密度进行测量.
+这些图适合观察趋势, 不能代表绝对性能。要分析 `neutecs` 的实际表现，应结合具体的系统数量、组件大小和结构变化密度进行测量.

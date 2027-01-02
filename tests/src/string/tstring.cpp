@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <cstring>
@@ -8,11 +8,11 @@ import neutron;
     #include <string>
     #include <string_view>
     #include <type_traits>
-    #include <neutron/string.hpp>
+    #include <neutecs/string.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -34,7 +34,7 @@ static_assert(std::is_same_v<decltype(tstring{ "" }), tstring<1>>);
 static_assert(std::is_same_v<tag<"abc">, tag<"abc">>);
 static_assert(!std::is_same_v<tag<"abc">, tag<"abd">>);
 static_assert(!std::is_same_v<tag<"abc">, tag<"ab">>);
-static_assert(tag<"neutron">::value.view() == "neutron");
+static_assert(tag<"neutecs">::value.view() == "neutecs");
 static_assert(size_of<"hello">() == 5);
 static_assert(size_of<"">() == 0);
 
@@ -148,5 +148,5 @@ extern "C++" int test_string_tstring() {
     test_same_length_ordering();
     test_different_length_ordering_is_lexicographic();
     test_format_honours_width_and_alignment();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

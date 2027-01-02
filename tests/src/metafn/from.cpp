@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
     #include <type_traits>
     #include <utility>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 template <auto V>
 using int_constant = std::integral_constant<int, V>;
@@ -37,5 +37,5 @@ extern "C++" int test_metafn_from() {
     static_assert(tuple_from_value(value_list<1, 2, 3>{}) == t);
     static_assert(tuple_from_value(value_list<>{}) == std::tuple<>{});
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

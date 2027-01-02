@@ -1,14 +1,14 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <cstddef>
     #include <cstdlib>
     #include <type_traits>
-    #include <neutron/utility.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -106,5 +106,5 @@ void test_non_constant_functions_remain_callable() {
 extern "C++" int test_utility_constexpr() {
     test_non_constant_callable_takes_the_runtime_branch();
     test_non_constant_functions_remain_callable();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

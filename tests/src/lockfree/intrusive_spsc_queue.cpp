@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <atomic>
@@ -10,7 +10,7 @@ import neutron;
     #include <thread>
     #include <type_traits>
     #include <vector>
-    #include <neutron/lockfree.hpp>
+    #include <neutecs/lockfree.hpp>
 #endif
 #include "require.hpp"
 
@@ -28,7 +28,7 @@ struct dual_node {
     std::string payload;
 };
 
-using queue_t = neutron::intrusive_spsc_queue<&node::next>;
+using queue_t = neutecs::intrusive_spsc_queue<&node::next>;
 
 /// Heap-owning payload of the `index`-th dual node.
 std::string payload_of(std::size_t index) {
@@ -172,8 +172,8 @@ void test_popped_node_can_be_pushed_again() {
 
 void test_node_can_be_in_two_queues() {
     constexpr std::size_t count = 4;
-    neutron::intrusive_spsc_queue<&dual_node::first> first;
-    neutron::intrusive_spsc_queue<&dual_node::second> second;
+    neutecs::intrusive_spsc_queue<&dual_node::first> first;
+    neutecs::intrusive_spsc_queue<&dual_node::second> second;
     std::array<dual_node, count> nodes{};
 
     for (std::size_t i = 0; i != count; ++i) {
@@ -304,5 +304,5 @@ extern "C++" int test_lockfree_intrusive_spsc_queue() {
     test_node_can_be_in_two_queues();
     test_values_cross_threads_in_order();
     test_nodes_recycle_between_two_threads();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

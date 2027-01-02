@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <tuple>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 extern "C++" int test_metafn_insert_inplace() {
     // Appends `std::tuple<Ty>` when no matching `std::tuple<...>` is present.
@@ -59,5 +59,5 @@ extern "C++" int test_metafn_insert_inplace() {
                       int, initial, tagged_value_list, 4U, true>,
                   type_list<char, tagged_value_list<int, 2, 4U, true>>>);
 
-    return neutron_test::result();
+    return neutecs_test::result();
 }

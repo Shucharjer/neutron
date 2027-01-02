@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <map>
     #include <tuple>
     #include <utility>
-    #include <neutron/concepts.hpp>
-    #include <neutron/utility.hpp>
+    #include <neutecs/concepts.hpp>
+    #include <neutecs/utility.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -112,4 +112,4 @@ static_assert(!pair<private_kv&>);
 
 } // namespace
 
-extern "C++" int test_concepts_pair() { return neutron_test::result(); }
+extern "C++" int test_concepts_pair() { return neutecs_test::result(); }

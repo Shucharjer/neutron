@@ -1,15 +1,15 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <atomic>
     #include <thread>
     #include <type_traits>
-    #include <neutron/parallel.hpp>
+    #include <neutecs/parallel.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -43,5 +43,5 @@ void test_spin_wait_observes_other_thread() {
 extern "C++" int test_parallel_cpu_relax() {
     test_relaxing_for_the_spin_budget_returns();
     test_spin_wait_observes_other_thread();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

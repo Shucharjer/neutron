@@ -1,14 +1,14 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <tuple>
-    #include <neutron/concepts.hpp>
-    #include <neutron/metafn.hpp>
+    #include <neutecs/concepts.hpp>
+    #include <neutecs/metafn.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -72,4 +72,4 @@ static_assert(!list_with_tag<tagged_type_list<tag>&, tag>);
 
 } // namespace
 
-extern "C++" int test_concepts_tagged() { return neutron_test::result(); }
+extern "C++" int test_concepts_tagged() { return neutecs_test::result(); }

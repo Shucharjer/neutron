@@ -1,7 +1,7 @@
-#include <neutron/macros.hpp>
+#include <neutecs/macros.hpp>
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <array>
     #include <atomic>
@@ -10,15 +10,15 @@ import neutron;
     #include <cstdlib>
     #include <memory>
     #include <new>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "command_allocator.hpp"
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
-using allocator = neutron_test::command_allocator<std::byte>;
+using allocator = neutecs_test::command_allocator<std::byte>;
 
 struct Position {
     using component_concept = component_tag;
@@ -64,7 +64,7 @@ void test_apply_leaves_the_buffer_empty() {
 }
 
 void test_blocks_are_reused_across_frames() {
-    neutron_test::command_allocation_state state;
+    neutecs_test::command_allocation_state state;
     {
         basic_world<world_descriptor_t<>, allocator> world{ allocator{
             &state } };
@@ -90,7 +90,7 @@ void test_blocks_are_reused_across_frames() {
 }
 
 void test_initial_storage_failure() {
-    neutron_test::command_allocation_state state;
+    neutecs_test::command_allocation_state state;
     state.fail_after = 0;
     bool caught      = false;
     ATOM_TRY {
@@ -143,7 +143,7 @@ void test_recording_failure_destroys_payload() {
         using component_concept = component_tag;
         std::shared_ptr<int> value;
     };
-    neutron_test::command_allocation_state state;
+    neutecs_test::command_allocation_state state;
     auto value = std::make_shared<int>(42);
     {
         command_block_pool<allocator> pool{ allocator{ &state } };
@@ -185,5 +185,5 @@ extern "C++" int test_ecs_core_command_buffer() {
     test_overaligned_command();
     test_unapplied_command_is_destroyed();
     test_recording_failure_destroys_payload();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,6 +1,6 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <concepts>
     #include <cstddef>
@@ -8,11 +8,11 @@ import neutron;
     #include <memory>
     #include <string>
     #include <type_traits>
-    #include <neutron/memory.hpp>
+    #include <neutecs/memory.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -215,5 +215,5 @@ extern "C++" int test_memory_inplace() {
     test_strings_are_constructed_in_place();
     test_element_lifetime_is_managed_by_the_user();
     test_over_aligned_slots_are_aligned();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

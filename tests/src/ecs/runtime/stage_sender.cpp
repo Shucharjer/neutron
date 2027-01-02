@@ -1,16 +1,16 @@
-#include "neutron/detail/utility/macros.hpp"
-// With modules, an implementation unit of neutron that imports std, see
+#include "neutecs/detail/utility/macros.hpp"
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
     #include <chrono>
     #include <cstddef>
     #include <memory>
-    #include <neutron/ecs.hpp>
+    #include <neutecs/ecs.hpp>
 #endif
 #include "require.hpp"
 
 using namespace std::chrono_literals;
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -174,5 +174,5 @@ extern "C++" int test_ecs_runtime_stage_sender() {
     test_a_stage_with_an_unthrottled_system_is_started();
     test_an_individual_system_that_is_not_due_is_not_dispatched();
     test_throttling_only_applies_to_high_frequency_stages();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

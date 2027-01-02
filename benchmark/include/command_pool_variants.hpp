@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <type_traits>
-#include <neutron/detail/lockfree/inplace_mpmc_queue.hpp>
+#include <neutecs/detail/lockfree/inplace_mpmc_queue.hpp>
 
 namespace command_pool_benchmark {
 
@@ -15,12 +15,12 @@ inline constexpr std::size_t capacity   = 512;
 template <bool Padded, bool Split, bool Isolated = true>
 class lifo_pool {
     struct empty {};
-    struct alignas(Padded ? neutron::hdi_size : alignof(void*)) node {
+    struct alignas(Padded ? neutecs::hdi_size : alignof(void*)) node {
         [[no_unique_address]] std::conditional_t<Split, empty, std::byte*>
             data{};
         std::atomic<node*> next{ nullptr };
     };
-    struct alignas(Isolated ? neutron::hdi_size : alignof(std::uint64_t)) head {
+    struct alignas(Isolated ? neutecs::hdi_size : alignof(std::uint64_t)) head {
         std::atomic<std::uint64_t> value{ 0 };
     };
     static constexpr std::uint64_t index_mask = 1023;
@@ -99,7 +99,7 @@ public:
 private:
     head full_;
     head empty_;
-    alignas(neutron::hdi_size) std::array<node, capacity> nodes_{};
+    alignas(neutecs::hdi_size) std::array<node, capacity> nodes_{};
     [[no_unique_address]] std::conditional_t<
         Split, std::array<std::byte*, capacity>, empty> data_{};
     std::allocator<std::byte> alloc_;
@@ -129,7 +129,7 @@ public:
     }
 
 private:
-    neutron::inplace_mpmc_queue<std::byte*, capacity> free_;
+    neutecs::inplace_mpmc_queue<std::byte*, capacity> free_;
     std::allocator<std::byte> alloc_;
 };
 } // namespace command_pool_benchmark

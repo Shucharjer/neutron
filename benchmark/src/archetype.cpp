@@ -1,26 +1,26 @@
-// Benchmarks for neutron::archetype common operations
+// Benchmarks for neutecs::archetype common operations
 #include <cstddef>
 #include <memory>
 #include <ranges>
 #include <vector>
 #include <benchmark/benchmark.h>
-#include <neutron/ecs.hpp>
-#include <neutron/utility.hpp>
+#include <neutecs/ecs.hpp>
+#include <neutecs/utility.hpp>
 #include "benchmark/state.h"
 #include "benchmark/utils.h"
 
-using namespace neutron;
+using namespace neutecs;
 
 struct Position {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float x{ 0 }, y{ 0 };
 };
 struct Velocity {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
     float vx{ 0 }, vy{ 0 };
 };
 struct TagEmpty {
-    using component_concept = neutron::component_tag;
+    using component_concept = neutecs::component_tag;
 };
 
 static void BM_archetype_construct(benchmark::State& st) {

@@ -1,16 +1,16 @@
 #ifdef ATOM_USES_MODULES
 import std;
-import neutron;
+import neutecs;
 #else
     #include <cstddef>
     #include <string>
     #include <string_view>
     #include <vector>
-    #include <neutron/string.hpp>
+    #include <neutecs/string.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 namespace {
 
@@ -59,5 +59,5 @@ void test_constrained_function_accepts_string_like_arguments() {
 
 extern "C++" int test_string_string_view_like() {
     test_constrained_function_accepts_string_like_arguments();
-    return neutron_test::result();
+    return neutecs_test::result();
 }

@@ -1,13 +1,13 @@
-// With modules, an implementation unit of neutron that imports std, see
+// With modules, an implementation unit of neutecs that imports std, see
 // `internal_tests`.
 #ifndef ATOM_USES_MODULES
-    #include <neutron/detail/ecs/params/construct/local.hpp>
-    #include <neutron/ecs.hpp>
-    #include <neutron/print.hpp>
+    #include <neutecs/detail/ecs/params/construct/local.hpp>
+    #include <neutecs/ecs.hpp>
+    #include <neutecs/print.hpp>
 #endif
 #include "require.hpp"
 
-using namespace neutron;
+using namespace neutecs;
 
 // Not in the global namespace, where `shutdown` clashes with the winsock
 // function declared by <windows.h>.
@@ -40,5 +40,5 @@ void test_local_is_value_initialized_and_persists() {
 
 extern "C++" int test_ecs_params_construct_local() {
     test_local_is_value_initialized_and_persists();
-    return neutron_test::result();
+    return neutecs_test::result();
 }
